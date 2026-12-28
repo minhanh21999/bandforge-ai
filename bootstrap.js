@@ -26,7 +26,8 @@
   "11-enter-everywhere.js",
   "12-writing-and-vocab-bridge.js",
   "13-grammar-bridge.js",
-  "14-word-portal-and-timers.js"
+  "14-word-portal-and-timers.js",
+  "15-audio-library.js"
 ];
 
   const overlay = document.getElementById('bf-boot-overlay');
