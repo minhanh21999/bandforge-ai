@@ -1792,7 +1792,7 @@ ALWAYS organize the feedback into these EXACT 5 sections (English + concise Viet
                 ${(item.tag === 'Cambridge' || item.source === 'Cambridge') ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">Cambridge</span>' : ''}
                 <h3 class="text-base font-bold text-white">${escapeHtml(item.title)}</h3>
               </div>
-              ${items.length > 1 ? `<select id="practiceItemSelect" class="rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1 text-xs text-slate-200">${items.map((it, i) => `<option value="${i}">${escapeHtml(it.title)}</option>`).join('')}</select>` : ''}
+              ${items.length > 1 ? `<select id="practiceItemSelect" class="w-full max-w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200">${items.map((it) => `<option value="${escapeHtml(it.id)}" ${it.id === item.id ? 'selected' : ''}>${escapeHtml(it.title)}</option>`).join('')}</select>` : ''}
             </div>
             ${isListening ? `
               <div class="rounded-xl bg-[#0b1120] border border-sky-500/30 p-4 space-y-3">
@@ -7654,8 +7654,8 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         },
         everyday: {
           eyebrow: 'Đời sống hằng ngày',
-          title: '12 Chủ đề Trò chuyện',
-          subtitle: '12 chủ đề × 30 mục từ (Vocab · Colloc · PV) · B1 → B2 → C1',
+          title: '18 Chủ đề Trò chuyện',
+          subtitle: '18 chủ đề × 30 mục từ (540 mục từ · Vocab · Colloc · PV) · B1 → B2 → C1',
           badgePrefix: `CHỦ ĐỀ ${topic.code} · ${totalWordsInTopic} MỤC TỪ ĐỜI SỐNG`,
           unitLabel: 'mục từ',
         },
@@ -10002,25 +10002,28 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           stars: 1,
           count: 10,
           bankSize: 36,
-          passPct: 100,
+          passPct: 80,
+          minCorrect: 8,
           mix: { mcq: 5, vi2en: 3, cloze: 2 },
-          desc: 'Rút ngẫu nhiên 10 câu từ ngân hàng 36 câu của bài (5 Trắc nghiệm 4 đáp án · 3 Dịch Việt→Anh · 2 Đục lỗ điền từ). Ẩn hoàn toàn gợi ý trước khi trả lời — chỉ hiện giải thích sau khi nhập đáp án. Giới hạn 20s/câu · Đúng 100% mới nhận 1★.'
+          desc: 'Rút ngẫu nhiên 10 câu từ ngân hàng 36 câu của bài (5 Trắc nghiệm 4 đáp án · 3 Dịch Việt→Anh · 2 Đục lỗ điền từ). Ẩn hoàn toàn gợi ý trước khi trả lời — chỉ hiện giải thích sau khi nhập đáp án. Giới hạn 20s/câu · Đúng tối thiểu 8/10 câu (80%) để hoàn thành (+1★).'
         },
         'Vừa': {
           stars: 2,
           count: 10,
           bankSize: 36,
-          passPct: 100,
+          passPct: 80,
+          minCorrect: 8,
           mix: { mcq: 3, vi2en: 3, cloze: 4 },
-          desc: 'Rút ngẫu nhiên 10 câu từ ngân hàng 36 câu của bài (3 Trắc nghiệm 4 đáp án · 3 Dịch Việt→Anh · 4 Đục lỗ điền từ). Ẩn hoàn toàn gợi ý trước khi trả lời — chỉ hiện giải thích sau khi nhập đáp án. Giới hạn 20s/câu · Đúng 100% mới nhận 2★.'
+          desc: 'Rút ngẫu nhiên 10 câu từ ngân hàng 36 câu của bài (3 Trắc nghiệm 4 đáp án · 3 Dịch Việt→Anh · 4 Đục lỗ điền từ). Ẩn hoàn toàn gợi ý trước khi trả lời — chỉ hiện giải thích sau khi nhập đáp án. Giới hạn 20s/câu · Đúng tối thiểu 8/10 câu (80%) để hoàn thành (+2★).'
         },
         'Khó': {
           stars: 3,
           count: 10,
           bankSize: 36,
-          passPct: 100,
+          passPct: 80,
+          minCorrect: 8,
           mix: { mcq: 2, vi2en: 2, cloze: 6 },
-          desc: 'Rút ngẫu nhiên 10 câu từ ngân hàng 36 câu của bài (2 Trắc nghiệm 4 đáp án · 2 Dịch Việt→Anh · 6 Đục lỗ điền từ). Ẩn hoàn toàn gợi ý trước khi trả lời — chỉ hiện giải thích sau khi nhập đáp án. Giới hạn 20s/câu · Đúng 100% mới nhận 3★.'
+          desc: 'Rút ngẫu nhiên 10 câu từ ngân hàng 36 câu của bài (2 Trắc nghiệm 4 đáp án · 2 Dịch Việt→Anh · 6 Đục lỗ điền từ). Ẩn hoàn toàn gợi ý trước khi trả lời — chỉ hiện giải thích sau khi nhập đáp án. Giới hạn 20s/câu · Đúng tối thiểu 8/10 câu (80%) để hoàn thành (+3★).'
         }
       };
 
@@ -10184,14 +10187,15 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
             }
           }
 
+          function safeGet(fn) { try { return fn(); } catch (e) { return null; } }
           const sources = [
-            [typeof PAST_WT1_EXAMS !== 'undefined' ? PAST_WT1_EXAMS : null, 'Writing Task 1'],
-            [typeof PAST_WT2_EXAMS !== 'undefined' ? PAST_WT2_EXAMS : null, 'Writing Task 2'],
-            [typeof PAST_SPEAKING_EXAMS !== 'undefined' ? PAST_SPEAKING_EXAMS : null, 'Speaking'],
-            [typeof BAND75_MODELS !== 'undefined' ? BAND75_MODELS : null, 'Band 7.5 Model'],
-            [typeof DAILY_TOPICS !== 'undefined' ? DAILY_TOPICS : null, 'Speaking Topic'],
-            [typeof IV_MOCK_QUESTIONS !== 'undefined' ? IV_MOCK_QUESTIONS : null, 'Interview Speaking'],
-            [typeof USER_UPLOADED_IELTS_PACK_V1 !== 'undefined' ? USER_UPLOADED_IELTS_PACK_V1 : null, 'Listening / Exam']
+            [safeGet(() => PAST_WT1_EXAMS), 'Writing Task 1'],
+            [safeGet(() => PAST_WT2_EXAMS), 'Writing Task 2'],
+            [safeGet(() => PAST_SPEAKING_EXAMS), 'Speaking'],
+            [safeGet(() => BAND75_MODELS), 'Band 7.5 Model'],
+            [safeGet(() => DAILY_TOPICS), 'Speaking Topic'],
+            [safeGet(() => IV_MOCK_QUESTIONS), 'Interview Speaking'],
+            [safeGet(() => USER_UPLOADED_IELTS_PACK_V1), 'Listening / Exam']
           ];
 
           for (let si = 0; si < sources.length; si++) {
@@ -10416,9 +10420,9 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
               </div>
               <div id="vqGuideBox" class="hidden rounded-2xl bg-slate-900/90 border border-indigo-500/30 p-3.5 text-xs text-slate-300 leading-relaxed space-y-1">
                 <div>• <strong>Ngân hàng 36 câu/bài:</strong> Mỗi lượt rút ngẫu nhiên <strong>10 câu</strong> thuộc 3 dạng học theo ngữ cảnh: Trắc nghiệm 4 đáp án, Dịch Việt→Anh 4 đáp án, và Đục lỗ điền từ (đã loại bỏ nối từ).</div>
-                <div>• <strong>Dễ (10 câu):</strong> 5 Trắc nghiệm + 3 Dịch Việt→Anh + 2 Đục lỗ · Ẩn gợi ý (hiện giải thích sau khi trả lời) · 20s/câu · Đúng 100% nhận 1★.</div>
-                <div>• <strong>Vừa (10 câu):</strong> 3 Trắc nghiệm + 3 Dịch Việt→Anh + 4 Đục lỗ · Ẩn gợi ý (hiện giải thích sau khi trả lời) · 20s/câu · Đúng 100% nhận 2★.</div>
-                <div>• <strong>Khó (10 câu):</strong> 2 Trắc nghiệm + 2 Dịch Việt→Anh + 6 Đục lỗ · Ẩn gợi ý (hiện giải thích sau khi trả lời) · 20s/câu · <strong>Đúng 100% mới hoàn thành; sai hoặc hết 20s quay lại ôn thẻ Flashcards</strong> · Nhận 3★.</div>
+                <div>• <strong>Dễ (10 câu):</strong> 5 Trắc nghiệm + 3 Dịch Việt→Anh + 2 Đục lỗ · Ẩn gợi ý (hiện giải thích sau khi trả lời) · 20s/câu · Đúng tối thiểu 8/10 câu để hoàn thành (+1★).</div>
+                <div>• <strong>Vừa (10 câu):</strong> 3 Trắc nghiệm + 3 Dịch Việt→Anh + 4 Đục lỗ · Ẩn gợi ý (hiện giải thích sau khi trả lời) · 20s/câu · Đúng tối thiểu 8/10 câu để hoàn thành (+2★).</div>
+                <div>• <strong>Khó (10 câu):</strong> 2 Trắc nghiệm + 2 Dịch Việt→Anh + 6 Đục lỗ · Ẩn gợi ý (hiện giải thích sau khi trả lời) · 20s/câu · <strong>Đúng tối thiểu 8/10 câu để hoàn thành ở bất kỳ mức độ nào</strong> · Nhận 3★.</div>
               </div>
               <div class="grid grid-cols-3 gap-3">
                 ${['Dễ', 'Vừa', 'Khó'].map((tier, idx) => {
@@ -10445,7 +10449,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
               </button>
               <button type="button" id="vqStartBtn" class="w-full sm:flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white text-center transition shadow-lg">
                 <div class="text-sm font-extrabold">Bắt đầu 10 câu ngẫu nhiên (${selectedTier})</div>
-                <div class="text-[11px] text-emerald-100 mt-0.5">Ngân hàng ${meta.bankSize} câu · 20s/câu · Đúng 100% mới hoàn thành (+${meta.stars}★)</div>
+                <div class="text-[11px] text-emerald-100 mt-0.5">Ngân hàng ${meta.bankSize} câu · 20s/câu · Đúng tối thiểu 8/10 câu để hoàn thành (+${meta.stars}★)</div>
               </button>
             </div>
           </div>
@@ -10494,7 +10498,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
               ? `<span class="px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/40 text-[11px] font-bold text-sky-200">🇻🇳→🇬🇧 Dịch Việt → Anh (4 đáp án)</span>`
               : `<span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-[11px] font-bold text-amber-200">✍️ Đục lỗ điền từ tương ứng</span>`;
 
-          const hardBadge = `<span class="px-2.5 py-1 rounded-full bg-teal-500/15 border border-teal-400/40 text-[11px] font-bold text-teal-200">⏱ 20s/câu · Đúng 100% nhận sao · Tổng hợp lỗi sai cuối bài</span>`;
+          const hardBadge = `<span class="px-2.5 py-1 rounded-full bg-teal-500/15 border border-teal-400/40 text-[11px] font-bold text-teal-200">⏱ 20s/câu · Đúng ≥ 8/10 nhận sao · Tổng hợp lỗi sai cuối bài</span>`;
 
           // Zero-leak policy (v75): Hide ALL pre-answer hints; show explanation ONLY after answering.
           const hintBtnHtml = `<span class="px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-700 text-[11px] text-slate-400">🔒 Ẩn gợi ý · Hiện giải thích sau khi trả lời</span>`;
@@ -10771,24 +10775,26 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
 
         function renderVocabFinal() {
           clearVqKey();
-          const pct = Math.round((correctCount / items.length) * 100);
+          const totalQ = Math.max(1, items.length);
+          const pct = Math.round((correctCount / totalQ) * 100);
           const meta = tierMeta[tier];
-          const passed = (correctCount === items.length && items.length > 0);
+          const minPassCorrect = items.length >= 8 ? 8 : items.length;
+          const passed = (items.length > 0 && correctCount >= minPassCorrect);
           const earnedStars = passed ? meta.stars : 0;
 
+          const p = getVocabLessonProg(lesson.id);
+          state.vocabProgress[lesson.id] = {
+            ...p,
+            cardsDone: p.cardsDone || passed,
+            quizDone: Boolean(p.quizDone || passed),
+            stars: Math.max(p.stars || 0, earnedStars),
+            quizLastScore: pct,
+            quizLastTier: tier,
+            quizLastCorrect: `${correctCount}/${items.length}`,
+            quizBestScore: Math.max(p.quizBestScore || 0, pct),
+            quizCompletions: (p.quizCompletions || 0) + (passed ? 1 : 0)
+          };
           if (passed) {
-            const p = getVocabLessonProg(lesson.id);
-            state.vocabProgress[lesson.id] = {
-              ...p,
-              cardsDone: true,
-              quizDone: true,
-              stars: Math.max(p.stars || 0, earnedStars),
-              quizLastScore: 100,
-              quizLastTier: tier,
-              quizLastCorrect: `${correctCount}/${items.length}`,
-              quizBestScore: 100,
-              quizCompletions: (p.quizCompletions || 0) + 1
-            };
             markStudyToday();
           }
           saveState();
@@ -10833,7 +10839,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           const mappedMistakes = mappedAll.filter((m) => !m.isCorrect);
           const statusBannerHtml = passed
             ? `<div class="rounded-xl bg-emerald-950/40 border border-emerald-500/40 px-4 py-2.5 text-center text-xs sm:text-sm text-emerald-200 font-semibold">★ Qua màn Mức ${escapeHtml(tier)} (+${earnedStars}★)! Kết quả và tiến độ SRS đã được lưu tự động.</div>`
-            : `<div class="rounded-xl bg-amber-950/35 border border-amber-500/35 px-4 py-2.5 text-center text-xs sm:text-sm text-amber-200">Cần đúng 100% để nhận ${'★'.repeat(meta.stars)} mức ${escapeHtml(tier)}. Các từ sai đã được tự động đưa vào hàng đợi SRS!</div>`;
+            : `<div class="rounded-xl bg-amber-950/35 border border-amber-500/35 px-4 py-2.5 text-center text-xs sm:text-sm text-amber-200">Cần đúng tối thiểu ${minPassCorrect}/${items.length} câu để hoàn thành và nhận ${'★'.repeat(meta.stars)} mức ${escapeHtml(tier)}. Điểm của bạn (${correctCount}/${items.length}) và các từ sai đã được lưu tự động!</div>`;
 
           const secondaryBtnsHtml = `
             ${wrongHistory.length > 0 ? `<button type="button" id="vqFinalRetryWrongBtn" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/45 text-rose-200 text-xs font-bold">↻ Làm lại ${wrongHistory.length} câu sai</button>` : ''}
@@ -11287,7 +11293,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
       'Chủ đề IELTS (1.200)': 'IELTS Topics (1,200)',
       'Collocations (12 chủ đề)': 'Collocations (12 Topics)',
       'Phrasal Verbs (12 chủ đề)': 'Phrasal Verbs (12 Topics)',
-      'Đời sống (12 chủ đề)': 'Everyday Life (12 Topics)',
+      'Đời sống (18 chủ đề)': 'Everyday Life (18 Topics)',
       'Giới từ (60 từ)': 'Prepositions (60)',
       'Giới từ IELTS': 'IELTS Prepositions',
       '3 Chủ đề Giới từ': '3 Preposition Topics',

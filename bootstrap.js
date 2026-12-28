@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   window.__BF_DATA__ = window.__BF_DATA__ || {};
-  const ASSET_VER = '114';
+  const ASSET_VER = '117';
 
   const DATA_FILES = [
   "grammar-bank.json",
