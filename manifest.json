@@ -1,0 +1,9 @@
+{
+  "name": "BandForge.ai — IELTS 4-Skills & Interview Studio (v111)",
+  "short_name": "BandForge.ai",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "description": "IELTS 4-Skills, Cambridge 1–20, Grammar Core (3,264 Qs), Vocabulary (11,302 entries), and Interview Studio."
+}
