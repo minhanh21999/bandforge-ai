@@ -7654,8 +7654,8 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         },
         everyday: {
           eyebrow: 'Đời sống hằng ngày',
-          title: '18 Chủ đề Trò chuyện',
-          subtitle: '18 chủ đề × 30 mục từ (540 mục từ · Vocab · Colloc · PV) · B1 → B2 → C1',
+          title: '8 Nhóm Đời sống chuẩn',
+          subtitle: '8 nhóm chuẩn (540 mục từ · Oxford/Cambridge/IELTS) · B1 → B2 → C1',
           badgePrefix: `CHỦ ĐỀ ${topic.code} · ${totalWordsInTopic} MỤC TỪ ĐỜI SỐNG`,
           unitLabel: 'mục từ',
         },
@@ -10139,12 +10139,17 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
             const parts = cleaned.replace(/([.!?])\s+(?=[A-Z0-9"'])/g, '$1\n').split('\n');
             for (let pi = 0; pi < parts.length; pi++) {
               const s = parts[pi].trim();
+              const wordCount = (s.match(/[a-zA-Z]+/g) || []).length;
               if (
-                s.length >= 28 &&
-                s.length <= 210 &&
+                s.length >= 30 &&
+                s.length <= 200 &&
+                wordCount >= 6 &&
+                /^["'“‘]?[A-Z]/.test(s) &&
+                /[.!?]["'”’\)\]]?$/.test(s) &&
                 !VI_CHAR_RE.test(s) &&
                 s.indexOf('===') !== 0 &&
-                !/Refer to PDF|Open your Cambridge|Load local audio|Ready for local audio|Book p\.|Write at least|Summarise the information|^\d+\./i.test(s) &&
+                s.indexOf('·') === -1 &&
+                !/_{3,}|\.{4,}|\(Q\d|Parent\/Guardian:|^(?:[ivx]{1,4}\s+[A-Z]|PART\s+\d|SECTION\s+\d|Questions?\s+\d|[A-H]\s+[A-Z]|\d+\.)|Choose the correct|Write NO MORE|Table Completion|Note Completion|Summary Completion|Refer to PDF|Open your Cambridge|Load local audio|Ready for local audio|Book p\.|Write at least|Summarise the information/i.test(s) &&
                 /[a-zA-Z]{3,}\s+[a-zA-Z]{2,}/.test(s)
               ) {
                 out.push(s);
@@ -10229,12 +10234,24 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
             if (!next || !next.length) return null;
             if (next.length < cands.length) cands = next;
           }
+          const rawWord = String(word || '').trim();
+          const isLowerVocab = /^[a-z]/.test(rawWord);
           const esc = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
           const re = new RegExp('\\b' + esc + '\\b', 'i');
           const hits = [];
           for (let i = 0; i < cands.length && hits.length < 6; i++) {
             const entry = corpus[cands[i]];
-            if (re.test(entry.s)) hits.push(entry);
+            const m = re.exec(entry.s);
+            if (!m) continue;
+            // v120 Proper-Noun & Possessive Guard: block mid-sentence capitalized names (e.g. 'town of Peel', "Bond's")
+            if (isLowerVocab) {
+              const matchedFirst = m[0].charAt(0);
+              const before = entry.s.slice(0, m.index);
+              const after = entry.s.slice(m.index + m[0].length);
+              if (m.index > 0 && /[A-Z]/.test(matchedFirst) && !/[.!?]["'”’]?\s+$/.test(before)) continue;
+              if (/^['’]s\b/.test(after)) continue;
+            }
+            hits.push(entry);
           }
           if (!hits.length) return null;
           return hits[(variantIdx || 0) % hits.length];
@@ -10261,24 +10278,26 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         const clozeBank = [];
         const corpusApi = window.BandForgeExamCorpus;
 
-        // 1. 12 Contextual MCQ (4 options): prioritize real Writing/Speaking/Listening sentences, fallback to existing ex/ex2
+        // 1. 12 Contextual MCQ (4 options): v120 prioritizes verified sense-accurate ex/ex2 FIRST,
+        // using hardened BandForgeExamCorpus only as fallback when ex/ex2 is unavailable.
         getWordsCycled(12).forEach((wObj, i) => {
           const distObjs = pickDistractors(wObj, 3);
           const distWords = distObjs.map((d) => d.w);
           const opts = shuffleArr([wObj.w, ...distWords]);
-          const corpusHit = corpusApi ? corpusApi.findSentence(wObj.w, i) : null;
           const useEx2 = (i % 3 === 1) && wObj.ex2;
-          const fallbackSent = useEx2 ? wObj.ex2 : (wObj.ex || '');
-          const fallbackVi = useEx2 ? (wObj.ex2Vi || wObj.vi) : (wObj.exVi || wObj.vi);
-          const useMeaningMode = (i % 3 === 2) || (!corpusHit && !fallbackSent);
+          const primarySent = useEx2 ? wObj.ex2 : (wObj.ex || '');
+          const primaryVi = useEx2 ? (wObj.ex2Vi || wObj.vi) : (wObj.exVi || wObj.vi);
+          const corpusHit = !primarySent && corpusApi ? corpusApi.findSentence(wObj.w, i) : null;
+          const activeSent = primarySent || (corpusHit ? corpusHit.s : '');
+          const useMeaningMode = (i % 3 === 2) || !activeSent;
           const stem = useMeaningMode
             ? `Chọn từ tiếng Anh phù hợp nhất với nghĩa: "${wObj.vi}"`
-            : blankWordInSentence(corpusHit ? corpusHit.s : fallbackSent, wObj.w);
+            : blankWordInSentence(activeSent, wObj.w);
           const subContext = useMeaningMode
             ? (wObj.pos ? `Từ loại: (${wObj.pos})` : '')
-            : corpusHit
-              ? `Nguồn hệ thống (${corpusHit.label}) · Nghĩa: ${wObj.vi}`
-              : `Ngữ cảnh: ${fallbackVi}`;
+            : primarySent
+              ? `Ngữ cảnh: ${primaryVi}`
+              : `Nguồn hệ thống (${corpusHit.label}) · Nghĩa: ${wObj.vi}`;
           mcqBank.push({
             type: 'mcq',
             wObj,
@@ -10325,16 +10344,16 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           });
         });
 
-        // 3. 12 Contextual Cloze (Fill in the blank): prioritize real Writing/Speaking/Listening sentences, fallback to existing ex/ex2 — NEVER Vietnamese `usage` notes
+        // 3. 12 Contextual Cloze (Fill in the blank): v120 prioritizes verified sense-accurate ex/ex2 FIRST,
+        // using hardened BandForgeExamCorpus only as fallback when ex/ex2 is unavailable.
         getWordsCycled(12).forEach((wObj, i) => {
-          const corpusHit = corpusApi ? corpusApi.findSentence(wObj.w, i + 1) : null;
-          const useEx2 = (i % 3 === 1) && wObj.ex2;
-          const baseSent = corpusHit
-            ? corpusHit.s
-            : (useEx2 ? wObj.ex2 : (wObj.ex || wObj.w));
-          const viCue = corpusHit
-            ? `${wObj.vi} (${corpusHit.label})`
-            : (useEx2 ? (wObj.ex2Vi || wObj.vi) : (wObj.exVi || wObj.vi));
+          const useEx2 = (i % 2 === 1) && wObj.ex2;
+          const primarySent = useEx2 ? wObj.ex2 : (wObj.ex || '');
+          const corpusHit = !primarySent && corpusApi ? corpusApi.findSentence(wObj.w, i + 1) : null;
+          const baseSent = primarySent || (corpusHit ? corpusHit.s : wObj.w);
+          const viCue = primarySent
+            ? (useEx2 ? (wObj.ex2Vi || wObj.vi) : (wObj.exVi || wObj.vi))
+            : (corpusHit ? `${wObj.vi} (${corpusHit.label})` : wObj.vi);
           const blanked = blankWordInSentence(baseSent, wObj.w);
           clozeBank.push({
             type: 'cloze',
@@ -11293,7 +11312,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
       'Chủ đề IELTS (1.200)': 'IELTS Topics (1,200)',
       'Collocations (12 chủ đề)': 'Collocations (12 Topics)',
       'Phrasal Verbs (12 chủ đề)': 'Phrasal Verbs (12 Topics)',
-      'Đời sống (18 chủ đề)': 'Everyday Life (18 Topics)',
+      'Đời sống (8 nhóm chuẩn)': 'Everyday Life (8 Groups)',
       'Giới từ (60 từ)': 'Prepositions (60)',
       'Giới từ IELTS': 'IELTS Prepositions',
       '3 Chủ đề Giới từ': '3 Preposition Topics',
