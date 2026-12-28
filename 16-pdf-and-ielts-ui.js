@@ -109,6 +109,62 @@
         });
       }
 
+      function getLeftCol(qBox) {
+        if (!qBox || !qBox.parentElement) return null;
+        return qBox.parentElement.previousElementSibling || null;
+      }
+
+      function getActiveExamTitle(qBox) {
+        // Read ONLY the active test title, never all <option> elements
+        var sel = document.getElementById('practiceItemSelect');
+        if (sel && sel.options && sel.selectedIndex >= 0 && sel.options[sel.selectedIndex]) {
+          var t = String(sel.options[sel.selectedIndex].textContent || '').trim();
+          if (t) return t;
+        }
+        var leftCol = getLeftCol(qBox);
+        if (leftCol) {
+          var h3 = leftCol.querySelector('h3');
+          if (h3 && h3.textContent) return String(h3.textContent).trim();
+        }
+        return '';
+      }
+
+      function getAllExamItems() {
+        var out = [];
+        try {
+          if (typeof USER_UPLOADED_IELTS_PACK_V1 !== 'undefined' && Array.isArray(USER_UPLOADED_IELTS_PACK_V1)) {
+            return USER_UPLOADED_IELTS_PACK_V1;
+          }
+        } catch (e) {}
+        if (window.__BF_DATA__ && typeof window.__BF_DATA__ === 'object') {
+          var keys = Object.keys(window.__BF_DATA__);
+          for (var i = 0; i < keys.length; i++) {
+            var k = keys[i];
+            if (k.indexOf('CAMBRIDGE_') === 0 && Array.isArray(window.__BF_DATA__[k])) {
+              for (var j = 0; j < window.__BF_DATA__[k].length; j++) {
+                out.push(window.__BF_DATA__[k][j]);
+              }
+            }
+          }
+        }
+        return out;
+      }
+
+      function findActiveExamItemByTitle(activeTitle) {
+        if (!activeTitle) return null;
+        var all = getAllExamItems();
+        var normTarget = normStr(activeTitle);
+        for (var i = 0; i < all.length; i++) {
+          var it = all[i];
+          if (it && it.title === activeTitle) return it;
+        }
+        for (var j = 0; j < all.length; j++) {
+          var it2 = all[j];
+          if (it2 && it2.title && normStr(it2.title) === normTarget) return it2;
+        }
+        return null;
+      }
+
       function detectCamBookAndPage(text) {
         var txt = String(text || '');
         var book = null;
@@ -118,7 +174,6 @@
         var page = 1;
         var mPage = txt.match(/Book\s*pp?\.\s*(\d{1,3})/i) || txt.match(/PDF\s*pp?\.?\s*(\d{1,3})/i);
         if (mPage) {
-          // Many scanned Cambridge PDFs have ~2 cover/intro pages before book page 1
           page = parseInt(mPage[1], 10) + (txt.match(/Book\s*pp?\./i) ? 2 : 0);
         }
         return { book: book, page: page };
@@ -142,16 +197,6 @@
         return null;
       }
 
-      function findActiveExamItem(containerText) {
-        if (typeof USER_UPLOADED_IELTS_PACK_V1 === 'undefined' || !Array.isArray(USER_UPLOADED_IELTS_PACK_V1)) return null;
-        var txt = String(containerText || '');
-        for (var i = 0; i < USER_UPLOADED_IELTS_PACK_V1.length; i++) {
-          var it = USER_UPLOADED_IELTS_PACK_V1[i];
-          if (it && it.title && txt.indexOf(it.title) !== -1) return it;
-        }
-        return null;
-      }
-
       function inferQuestionControlTypes(item) {
         if (!item || !Array.isArray(item.questions) || !item.questions.length) return [];
         var qs = item.questions;
@@ -171,7 +216,6 @@
           return { kind: 'text' };
         });
 
-        // Resolve NOT GIVEN based on neighboring TFNG vs YNNG
         for (var i = 0; i < rawTypes.length; i++) {
           if (rawTypes[i].kind === 'ng_pending') {
             var resolved = 'tfng';
@@ -187,7 +231,6 @@
           }
         }
 
-        // Compute contiguous letter-block max option (so A-D stays A-D, A-H stays A-H, zero answer leak!)
         var idx = 0;
         while (idx < rawTypes.length) {
           if (rawTypes[idx].kind === 'letter') {
@@ -197,7 +240,6 @@
               if (rawTypes[idx].code > maxCode) maxCode = rawTypes[idx].code;
               idx++;
             }
-            // If block uses any letter E..I, expand uniformly to at least G/H/I without leaking exact max
             var capCode = maxCode <= 68 ? 68 : (maxCode <= 71 ? 71 : 73); // D, G, or I
             var letters = [];
             for (var c = 65; c <= capCode; c++) letters.push(String.fromCharCode(c));
@@ -212,8 +254,8 @@
       }
 
       function enhanceIeltsQuestionControls(qBox, activeItem) {
-        if (!qBox || qBox.dataset.bfV113IeltsUi === '1') return;
-        qBox.dataset.bfV113IeltsUi = '1';
+        if (!qBox || qBox.dataset.bfV114IeltsUi === '1') return;
+        qBox.dataset.bfV114IeltsUi = '1';
 
         var types = inferQuestionControlTypes(activeItem);
         var inputs = qBox.querySelectorAll('input[data-q-idx]');
@@ -233,12 +275,10 @@
           if (!spec) continue;
 
           if (spec.kind === 'text') {
-            if (wordLimitHint) {
-              var badge = document.createElement('div');
-              badge.className = 'text-[10px] font-bold uppercase tracking-wide text-amber-300/90';
-              badge.textContent = '✍️ Điền từ · ' + wordLimitHint;
-              inp.parentElement.insertBefore(badge, inp);
-            }
+            var badge = document.createElement('div');
+            badge.className = 'text-[10px] font-bold uppercase tracking-wide text-amber-300/90';
+            badge.textContent = wordLimitHint ? ('✍️ Điền từ · ' + wordLimitHint) : '✍️ Điền từ / Số (Gap-fill)';
+            inp.parentElement.insertBefore(badge, inp);
             continue;
           }
 
@@ -297,10 +337,9 @@
           inp.parentElement.insertBefore(wrap, inp);
         }
 
-        // Sync Retake button so chip highlights clear cleanly
         var retakeBtn = document.getElementById('retakeObjectiveBtn');
-        if (retakeBtn && retakeBtn.dataset.bfV113RetakeHook !== '1') {
-          retakeBtn.dataset.bfV113RetakeHook = '1';
+        if (retakeBtn && retakeBtn.dataset.bfV114RetakeHook !== '1') {
+          retakeBtn.dataset.bfV114RetakeHook = '1';
           retakeBtn.addEventListener('click', function () {
             for (var gi = 0; gi < chipGroups.length; gi++) {
               chipGroups[gi].inp.value = '';
@@ -313,14 +352,14 @@
         }
       }
 
-      function injectPdfViewerPanel(qBox, activeItem) {
-        var rightCol = qBox.closest('.lg\\:col-span-6');
-        if (!rightCol || !rightCol.parentElement) return;
-        var leftCol = rightCol.previousElementSibling;
+      function injectPdfViewerPanel(qBox, activeItem, activeTitle) {
+        var leftCol = getLeftCol(qBox);
         if (!leftCol) return;
         if (leftCol.querySelector('#bfPdfViewerPanel')) return;
 
-        var fullText = (activeItem ? (activeItem.title + '\n' + activeItem.content) : leftCol.textContent) || '';
+        var fullText = activeItem
+          ? (activeItem.title + '\n' + (activeItem.content || ''))
+          : (activeTitle || '');
         var info = detectCamBookAndPage(fullText);
 
         var panel = document.createElement('div');
@@ -328,7 +367,7 @@
         panel.className = 'rounded-xl bg-slate-900/80 border border-indigo-500/35 p-3 space-y-2.5';
         panel.innerHTML =
           '<div class="flex flex-wrap items-center justify-between gap-2">' +
-            '<div class="text-xs font-bold text-indigo-300">📖 Xem trang đề PDF gốc (IndexedDB · Lưu cục bộ)</div>' +
+            '<div class="text-xs font-bold text-indigo-300">📖 Xem trang đề PDF gốc (IndexedDB · v114)</div>' +
             '<div id="bfPdfStats" class="text-[11px] text-slate-400">Đang kiểm tra kho PDF...</div>' +
           '</div>' +
           '<div class="flex flex-wrap items-center gap-2">' +
@@ -353,7 +392,13 @@
             '<iframe id="bfPdfIframe" title="Cambridge PDF Viewer" class="w-full h-[520px] bg-white"></iframe>' +
           '</div>';
 
-        leftCol.insertBefore(panel, leftCol.firstChild);
+        // Insert right below the title/select header so the test picker stays cleanly at top
+        var headerRow = leftCol.firstElementChild;
+        if (headerRow && headerRow.nextSibling) {
+          leftCol.insertBefore(panel, headerRow.nextSibling);
+        } else {
+          leftCol.insertBefore(panel, leftCol.firstChild);
+        }
 
         var statsEl = panel.querySelector('#bfPdfStats');
         var bulkPdfInput = panel.querySelector('#bfBulkPdfInput');
@@ -459,10 +504,10 @@
       function runEnhancer() {
         var qBox = document.getElementById('practiceQuestionsBox');
         if (!qBox) return;
-        var rootEl = qBox.closest('.rounded-2xl, #practiceContainer, main') || document.body;
-        var activeItem = findActiveExamItem(rootEl.textContent || '');
+        var activeTitle = getActiveExamTitle(qBox);
+        var activeItem = findActiveExamItemByTitle(activeTitle);
         enhanceIeltsQuestionControls(qBox, activeItem);
-        injectPdfViewerPanel(qBox, activeItem);
+        injectPdfViewerPanel(qBox, activeItem, activeTitle);
       }
 
       window.BandForgePdfAndIeltsUI = {

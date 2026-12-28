@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   window.__BF_DATA__ = window.__BF_DATA__ || {};
+  const ASSET_VER = '114';
 
   const DATA_FILES = [
   "grammar-bank.json",
@@ -65,7 +66,7 @@
     setProgress(pct, 'Đang khởi chạy mô-đun (' + (idx + 1) + '/' + urls.length + ')...');
     return new Promise(function (resolve, reject) {
       const s = document.createElement('script');
-      s.src = url;
+      s.src = url + '?v=' + ASSET_VER;
       s.async = false;
       s.onload = function () { resolve(); };
       s.onerror = function () { reject(new Error('Không thể tải script: ' + url)); };

@@ -110,12 +110,31 @@
         });
       }
 
+      function getActiveListeningContext(host) {
+        // Read ONLY the active test title + active transcript, NEVER all <option>s in <select>
+        var parts = [];
+        var sel = document.getElementById('practiceItemSelect');
+        if (sel && sel.options && sel.selectedIndex >= 0 && sel.options[sel.selectedIndex]) {
+          parts.push(sel.options[sel.selectedIndex].textContent || '');
+        }
+        var leftCol = host ? host.parentElement : null;
+        if (leftCol) {
+          var h3 = leftCol.querySelector('h3');
+          if (h3 && h3.textContent) parts.push(h3.textContent);
+        }
+        if (host) {
+          var detP = host.querySelector('details p');
+          if (detP && detP.textContent) parts.push(detP.textContent.slice(0, 600));
+        }
+        return parts.join('\n');
+      }
+
       function expectedFilenamesFromContext(contextText) {
         var txt = String(contextText || '');
         var out = [];
 
         // 1. Explicit Cambridge 18 (handles space in Test 2 part3/part4)
-        var m18 = txt.match(/Cam\s*18\s*[·\-]?\s*Test\s*([1-4])/i);
+        var m18 = txt.match(/Cam(?:bridge)?\s*18\s*[·\-]?\s*(?:Listening\s*)?Test\s*([1-4])/i);
         if (m18) {
           var t18 = m18[1];
           if (t18 === '1') return ['剑18 section1-part1.mp3', '剑18 section1-part2.mp3', '剑18 section1-part3.mp3', '剑18 section1-part4.mp3'];
@@ -124,52 +143,52 @@
           if (t18 === '4') return ['剑18 section4 part1.mp3', '剑18 section4 part2.mp3', '剑18 section4 part3.mp3', '剑18 section4 part4.mp3'];
         }
         // 2. Cambridge 17
-        var m17 = txt.match(/Cam\s*17\s*[·\-]?\s*Test\s*([1-4])/i);
+        var m17 = txt.match(/Cam(?:bridge)?\s*17\s*[·\-]?\s*(?:Listening\s*)?Test\s*([1-4])/i);
         if (m17) {
           var t17 = m17[1];
           if (t17 === '4') return ['IELTS17_t4_audio1.mp3', 'ELT_IELTS17_t4_audio2.mp3', 'ELT_IELTS17_t4_audio3.mp3', 'ELT_IELTS17_t4_audio4.mp3'];
           return [1, 2, 3, 4].map(function (p) { return 'ELT_IELTS17_t' + t17 + '_audio' + p + '.mp3'; });
         }
         // 3. Cambridge 11
-        var m11 = txt.match(/Cam\s*11\s*[·\-]?\s*Test\s*([1-4])/i);
+        var m11 = txt.match(/Cam(?:bridge)?\s*11\s*[·\-]?\s*(?:Listening\s*)?Test\s*([1-4])/i);
         if (m11) {
           var t11 = m11[1];
           return [1, 2, 3, 4].map(function (p) { return 'IELTS11_Test' + t11 + '_Section' + p + '.mp3'; });
         }
         // 4. Cambridge 13
-        var m13 = txt.match(/Cam\s*13\s*[·\-]?\s*Test\s*([1-4])/i);
+        var m13 = txt.match(/Cam(?:bridge)?\s*13\s*[·\-]?\s*(?:Listening\s*)?Test\s*([1-4])/i);
         if (m13) {
           var t13 = m13[1];
           if (t13 === '1') return ['IELTS13-Tests1-4CD1Track_01.mp3', 'IELTS13-Tests1-4CD1Track_02.mp3', 'IELTS13-Tests1-4CD1Track_03.mp3', 'IELTS13-Tests1-4CD1Track_04.mp3'];
           if (t13 === '2') return ['IELTS13-Tests1-4CD1Track_05.mp3', 'IELTS13-Tests1-4CD1Track_06.mp3', 'IELTS13-Tests1-4CD1Track_07.mp3', 'IELTS13-Tests1-4CD1Track_08.mp3'];
         }
         // 5. Cambridge 14
-        var m14 = txt.match(/Cam\s*14\s*[·\-]?\s*Test\s*([1-4])/i);
+        var m14 = txt.match(/Cam(?:bridge)?\s*14\s*[·\-]?\s*(?:Listening\s*)?Test\s*([1-4])/i);
         if (m14) {
           var t14 = m14[1];
           return [1, 2, 3, 4].map(function (p) { return 'C14T' + t14 + 'S' + p + '.mp3'; });
         }
         // 6. Cambridge 10
-        var m10 = txt.match(/Cam\s*10\s*[·\-]?\s*Test\s*([1-4])/i);
+        var m10 = txt.match(/Cam(?:bridge)?\s*10\s*[·\-]?\s*(?:Listening\s*)?Test\s*([1-4])/i);
         if (m10) {
           var t10 = m10[1];
           if (t10 === '1') return ['Track01.mp3', 'Track02.mp3', 'Track03.mp3', 'Track04.mp3'];
           if (t10 === '2') return ['Track05.mp3', 'Track06.mp3', 'Track07.mp3', 'Track08.mp3'];
         }
-        // 7. Cambridge 12 (Tests 5–8)
-        var m12 = txt.match(/Cam\s*12\s*[·\-]?\s*Test\s*([5-8])/i);
+        // 7. Cambridge 12 (Tests 5-8)
+        var m12 = txt.match(/Cam(?:bridge)?\s*12\s*[·\-]?\s*(?:Listening\s*)?Test\s*([5-8])/i);
         if (m12) {
           var t12 = m12[1];
           return [1, 2, 3, 4].map(function (p) { return 'Test ' + t12 + ' Section ' + p + '.mp3'; });
         }
         // 8. Cambridge 16 (Test 1 Part 1.mp3)
-        var m16 = txt.match(/Cam\s*16\s*[·\-]?\s*Test\s*([1-4])/i);
+        var m16 = txt.match(/Cam(?:bridge)?\s*16\s*[·\-]?\s*(?:Listening\s*)?Test\s*([1-4])/i);
         if (m16) {
           var t16 = m16[1];
           return [1, 2, 3, 4].map(function (p) { return 'Test ' + t16 + ' Part ' + p + '.mp3'; });
         }
         // 9. Cambridge 20 (Test1 Part1.mp3)
-        var m20 = txt.match(/Cam\s*20\s*[·\-]?\s*Test\s*([1-4])/i);
+        var m20 = txt.match(/Cam(?:bridge)?\s*20\s*[·\-]?\s*(?:Listening\s*)?Test\s*([1-4])/i);
         if (m20) {
           var t20 = m20[1];
           return [1, 2, 3, 4].map(function (p) { return 'Test' + t20 + ' Part' + p + '.mp3'; });
@@ -205,15 +224,15 @@
         var fileInput = document.getElementById('practiceAudioFile');
         var audioEl = document.getElementById('practiceAudioEl');
         if (!fileInput || !audioEl) return;
-        if (fileInput.dataset.bfV112Enhanced === '1') return;
-        fileInput.dataset.bfV112Enhanced = '1';
+        if (fileInput.dataset.bfV114Enhanced === '1') return;
+        fileInput.dataset.bfV114Enhanced = '1';
         fileInput.setAttribute('multiple', 'multiple');
 
         var host = audioEl.parentElement;
         if (!host) return;
 
-        // Read current test title + transcript to auto-match Parts 1–4
-        var cardText = (host.closest('.rounded-2xl, .space-y-4, #practiceContainer, main') || document.body).textContent || '';
+        // Read ONLY active test title + transcript (never unselected <option>s)
+        var cardText = getActiveListeningContext(host);
         var expected = expectedFilenamesFromContext(cardText);
 
         var panel = document.createElement('div');
@@ -280,7 +299,6 @@
                 : 'Kho trống (0 file) — Bấm nạp MP3 1 lần dùng mãi mãi';
             }
 
-            // Populate quick dropdown of all stored tracks
             if (allSelect) {
               if (items.length > 0) {
                 allSelect.classList.remove('hidden');
@@ -295,7 +313,6 @@
               }
             }
 
-            // Render matched Part 1–4 buttons
             partsBar.innerHTML = '';
             matchedKeys = [];
             if (expected.length > 0) {
@@ -329,6 +346,8 @@
               if (foundCount > 0 && nowLabel && !nowLabel.textContent) {
                 nowLabel.textContent = '✓ Đã khớp sẵn ' + foundCount + '/' + expected.length + ' Part cho bài nghe này!';
               }
+            } else if (items.length > 0 && nowLabel && !nowLabel.textContent) {
+              nowLabel.textContent = 'ℹ️ Bộ đề này chưa có MP3 tự khớp — chọn Cam 10–20 ở menu trên hoặc chọn file bên dưới.';
             }
           });
         }
@@ -398,7 +417,6 @@
           });
         });
 
-        // Auto-advance to next matched Part when current Part finishes
         audioEl.addEventListener('ended', function () {
           if (!autoNextChk || !autoNextChk.checked) return;
           if (currentPartIdx < 0 || !matchedKeys.length) return;
@@ -415,7 +433,6 @@
         refreshLibraryUI();
       }
 
-      // Expose helper API + observe DOM for Listening practice modal/panel
       window.BandForgeAudioLibrary = {
         listTracks: listTrackMeta,
         clearAll: clearAllTracks,
