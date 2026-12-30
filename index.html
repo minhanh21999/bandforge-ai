@@ -164,7 +164,7 @@
     .ios-bottom-nav {
       padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
     }
-    /* v129 iOS Notch / Dynamic Island Safe-Area Top Fix */
+    /* v132 iOS Notch / Dynamic Island Safe-Area Top Fix */
     html, body {
       background-color: #0b1120;
     }
@@ -1690,7 +1690,7 @@ input[type="checkbox"]{appearance:checkbox !important;-webkit-appearance:checkbo
         <div>
           <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-400 mb-1">
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span id="vocabSheetEyebrow">Lộ trình Từ vựng 9 Sheet · 10.159+ mục từ IELTS &amp; CEFR</span>
+            <span id="vocabSheetEyebrow">Lộ trình Từ vựng 8 Sheet · 10.159+ mục từ IELTS &amp; CEFR</span>
           </div>
           <h1 class="text-3xl sm:text-4xl font-extrabold text-white" id="vocabTopicHeading">Education &amp; Learning</h1>
           <p class="text-sm text-slate-400 mt-1" id="vocabTopicSubtitle">Từ vựng học thuật về hệ thống giáo dục, phương pháp học tập và phát triển kỹ năng.</p>
@@ -1721,10 +1721,6 @@ input[type="checkbox"]{appearance:checkbox !important;-webkit-appearance:checkbo
           <button type="button" data-vocab-sheet="collocations" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap shrink-0 text-slate-300 hover:text-white hover:bg-slate-800/70">
             <i data-lucide="link-2" class="w-3.5 h-3.5 text-amber-400"></i>
             <span>Collocations (12 chủ đề)</span>
-          </button>
-          <button type="button" data-vocab-sheet="phrasal" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap shrink-0 text-slate-300 hover:text-white hover:bg-slate-800/70">
-            <i data-lucide="zap" class="w-3.5 h-3.5 text-sky-400"></i>
-            <span>Phrasal Verbs (12 chủ đề)</span>
           </button>
           <button type="button" data-vocab-sheet="everyday" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap shrink-0 text-slate-300 hover:text-white hover:bg-slate-800/70">
             <i data-lucide="coffee" class="w-3.5 h-3.5 text-rose-400"></i>
@@ -1790,7 +1786,7 @@ input[type="checkbox"]{appearance:checkbox !important;-webkit-appearance:checkbo
             <div>
               <div class="flex items-center gap-2">
                 <div class="text-[11px] font-bold uppercase tracking-widest text-slate-400" id="vocabTopicNumberLabel">CHỦ ĐỀ 01</div>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">B1 → B2 → C1</span>
+                <span id="vocabTopicCefrRangeBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">CEFR A1 → C2</span>
               </div>
               <div class="flex items-center gap-4 mt-1">
                 <div class="text-lg font-extrabold text-white" id="vocabTopicLessonRatio">0/10 <span class="text-xs font-medium text-slate-400">bài học (100 mục từ)</span></div>
@@ -1820,6 +1816,9 @@ input[type="checkbox"]{appearance:checkbox !important;-webkit-appearance:checkbo
               <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
             </button>
           </div>
+
+          <!-- CEFR Level & Register Filter Bar (v132) -->
+          <div id="vocabCefrFilterBar"></div>
 
           <!-- Lesson Cards List -->
           <div id="vocabLessonsContainer" class="space-y-4"></div>
@@ -3324,7 +3323,7 @@ input[type="checkbox"]{appearance:checkbox !important;-webkit-appearance:checkbo
       <div id="bf-boot-error" class="hidden" style="margin-top:14px;padding:10px 12px;border-radius:10px;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.35);color:#fda4af;font-size:12px;text-align:left;line-height:1.5;"></div>
     </div>
   </div>
-  <script src="bootstrap.js?v=129"></script>
+  <script src="bootstrap.js?v=132"></script>
 <!-- BANDFORGE_V105_END -->
 
 </body>

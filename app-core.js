@@ -4295,54 +4295,162 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
     const RAW_VOCAB_PHRASAL_TOPICS = window.__BF_DATA__.RAW_VOCAB_PHRASAL_TOPICS;
     const RAW_VOCAB_EVERYDAY_TOPICS = window.__BF_DATA__.RAW_VOCAB_EVERYDAY_TOPICS;
 
+    // ==================== UK <-> US CLOSE ORTHOGRAPHIC SPELLING NORMALIZER (v132) ====================
+    const BF_UK_TO_US_MAP = Object.freeze({
+      cosy: 'cozy', cosily: 'cozily', cosiness: 'coziness', cosier: 'cozier', cosiest: 'coziest',
+      grey: 'gray', greyish: 'grayish', greying: 'graying', greyed: 'grayed',
+      ageing: 'aging', judgement: 'judgment', judgements: 'judgments',
+      acknowledgement: 'acknowledgment', acknowledgements: 'acknowledgments',
+      programme: 'program', programmes: 'programs',
+      artefact: 'artifact', artefacts: 'artifacts',
+      aesthetic: 'esthetic', aesthetics: 'esthetics', aesthetically: 'esthetically',
+      sceptic: 'skeptic', sceptics: 'skeptics', sceptical: 'skeptical', scepticism: 'skepticism',
+      jewellery: 'jewelry', aluminium: 'aluminum', pyjamas: 'pajamas',
+      tyre: 'tire', tyres: 'tires',
+      mould: 'mold', moulds: 'molds', moulded: 'molded', moulding: 'molding',
+      smoulder: 'smolder', smouldering: 'smoldering',
+      plough: 'plow', ploughs: 'plows', ploughed: 'plowed', ploughing: 'plowing',
+      cheque: 'check', cheques: 'checks',
+      manoeuvre: 'maneuver', manoeuvres: 'maneuvers', manoeuvred: 'maneuvered', manoeuvring: 'maneuvering',
+      paediatric: 'pediatric', paediatrics: 'pediatrics', paediatrician: 'pediatrician',
+      archaeology: 'archeology', archaeological: 'archeological', archaeologist: 'archeologist',
+      encyclopaedia: 'encyclopedia', mediaeval: 'medieval',
+      anaemia: 'anemia', anaesthesia: 'anesthesia', diarrhoea: 'diarrhea', oestrogen: 'estrogen', foetus: 'fetus',
+      speciality: 'specialty', specialities: 'specialties',
+      skilful: 'skillful', skilfully: 'skillfully', wilful: 'willful', wilfully: 'willfully',
+      fulfil: 'fulfill', fulfils: 'fulfills', fulfilment: 'fulfillment',
+      enrol: 'enroll', enrols: 'enrolls', enrolment: 'enrollment', enrolments: 'enrollments',
+      instalment: 'installment', instalments: 'installments',
+      practise: 'practice', practises: 'practices', practised: 'practiced', practising: 'practicing',
+      licence: 'license', licences: 'licenses', licenced: 'licensed',
+      defence: 'defense', defences: 'defenses', offence: 'offense', offences: 'offenses',
+      pretence: 'pretense', pretences: 'pretenses',
+      centre: 'center', centres: 'centers', centred: 'centered', centring: 'centering',
+      theatre: 'theater', theatres: 'theaters',
+      metre: 'meter', metres: 'meters', kilometre: 'kilometer', kilometres: 'kilometers',
+      centimetre: 'centimeter', centimetres: 'centimeters', millimetre: 'millimeter', millimetres: 'millimeters',
+      litre: 'liter', litres: 'liters', fibre: 'fiber', fibres: 'fibers',
+      calibre: 'caliber', sombre: 'somber', meagre: 'meager', spectre: 'specter', lustre: 'luster', sabre: 'saber',
+      catalogue: 'catalog', catalogues: 'catalogs', catalogued: 'cataloged', cataloguing: 'cataloging',
+      dialogue: 'dialog', dialogues: 'dialogs', analogue: 'analog', analogues: 'analogs',
+      monologue: 'monolog', monologues: 'monologs', prologue: 'prolog', epilogue: 'epilog',
+      analyse: 'analyze', analyses: 'analyzes', analysed: 'analyzed', analysing: 'analyzing',
+      paralyse: 'paralyze', paralysed: 'paralyzed', paralysing: 'paralyzing', catalyse: 'catalyze', dialyse: 'dialyze',
+      travelling: 'traveling', travelled: 'traveled', traveller: 'traveler', travellers: 'travelers',
+      cancelling: 'canceling', cancelled: 'canceled',
+      labelling: 'labeling', labelled: 'labeled',
+      modelling: 'modeling', modelled: 'modeled',
+      levelling: 'leveling', levelled: 'leveled',
+      counselling: 'counseling', counselled: 'counseled', counsellor: 'counselor', counsellors: 'counselors',
+      marvelling: 'marveling', marvelled: 'marveled',
+      fuelling: 'fueling', fuelled: 'fueled',
+      quarrelling: 'quarreling', quarrelled: 'quarreled',
+      signalling: 'signaling', signalled: 'signaled',
+      rivalling: 'rivaling', rivalled: 'rivaled',
+      equalling: 'equaling', equalled: 'equaled',
+      jeweller: 'jeweler', woollen: 'woolen',
+      panelling: 'paneling', panelled: 'paneled',
+      totalling: 'totaling', totalled: 'totaled',
+      channelling: 'channeling', channelled: 'channeled',
+      tunnelling: 'tunneling', tunnelled: 'tunneled'
+    });
+    const BF_NON_ALT_ISE = new Set([
+      'exercise','exercises','exercised','exercising','surprise','surprises','surprised','surprising',
+      'advise','advises','advised','advising','promise','promises','promised','promising',
+      'enterprise','enterprises','compromise','compromises','compromised','compromising',
+      'despise','despises','despised','disguise','disguises','disguised','devise','devises','devised',
+      'revise','revises','revised','revising','supervise','supervises','supervised','supervising',
+      'televise','televised','improvise','improvised','advertise','advertises','advertised','advertising',
+      'merchandise','franchise','comprise','comprises','comprised','comprising','premise','premises',
+      'arise','arises','arising','otherwise','likewise','clockwise','precise','concise','paradise',
+      'treatise','expertise','chastise','incise','excise','demise','surmise','sunrise','cruise','bruise','guise',
+      'praise','praises','praised','raise','raises','raised'
+    ]);
+    const BF_OUR_STEM_RE = /^(behavi|col|fav|flav|harb|hon|hum|lab|neighb|od|parl|rum|sav|splend|tum|val|vap|vig)our(s|ed|ing|able|ite|ites|ful|less|hood|hoods|ist|ism|al|ly)?$/;
+    const BF_ISE_SUFFIX_RE = /^([a-z]{3,})is(e|es|ed|ing|ation|ations|er|ers)$/;
+
+    function canonicalizeUkUsToken(tok) {
+      if (!tok) return tok;
+      if (tok.includes('-')) return tok.split('-').map(canonicalizeUkUsToken).join('-');
+      if (BF_UK_TO_US_MAP[tok]) return BF_UK_TO_US_MAP[tok];
+      const ourM = tok.match(BF_OUR_STEM_RE);
+      if (ourM) return `${ourM[1]}or${ourM[2] || ''}`;
+      if (tok.length >= 6 && !BF_NON_ALT_ISE.has(tok)) {
+        const iseM = tok.match(BF_ISE_SUFFIX_RE);
+        if (iseM) return `${iseM[1]}iz${iseM[2]}`;
+      }
+      return tok;
+    }
+
+    function canonicalizeUkUsSpelling(str) {
+      const base = String(str || '').trim().toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ');
+      if (!base) return '';
+      return base.split(' ').map((chunk) => {
+        const m = chunk.match(/^([^a-z]*)([a-z]+(?:-[a-z]+)*)([^a-z]*)$/);
+        if (!m) return chunk;
+        return m[1] + canonicalizeUkUsToken(m[2]) + m[3];
+      }).join(' ');
+    }
+
+    function isUkUsSpellingMatch(typed, target) {
+      const a = canonicalizeUkUsSpelling(typed);
+      const b = canonicalizeUkUsSpelling(target);
+      return Boolean(a && b && a === b);
+    }
+
+    function getVocabCefrBadgeClass(cefr) {
+      const c = String(cefr || 'B2').toUpperCase();
+      if (c === 'A1') return 'bg-slate-500/20 text-slate-200 border-slate-400/40';
+      if (c === 'A2') return 'bg-teal-500/15 text-teal-300 border-teal-400/40';
+      if (c === 'B1') return 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40';
+      if (c === 'B2') return 'bg-sky-500/15 text-sky-300 border-sky-400/40';
+      if (c === 'C1') return 'bg-amber-500/15 text-amber-300 border-amber-400/40';
+      if (c === 'C2') return 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-400/40';
+      return 'bg-sky-500/15 text-sky-300 border-sky-400/40';
+    }
+    function getVocabRegisterBadgeClass(reg) {
+      const r = String(reg || 'Academic');
+      if (r === 'Everyday') return 'bg-amber-500/15 text-amber-200 border-amber-400/35';
+      if (r === 'Idiomatic') return 'bg-violet-500/15 text-violet-200 border-violet-400/35';
+      return 'bg-indigo-500/15 text-indigo-200 border-indigo-400/35';
+    }
+    function getVocabRegisterIcon(reg) {
+      if (reg === 'Everyday') return '💬';
+      if (reg === 'Idiomatic') return '✨';
+      return '🎓';
+    }
     function expandVocabCurriculum(rawList) {
       return rawList.map((t) => {
         const allItems = t.items || [];
-        const numLessons = Math.max(1, Math.ceil(allItems.length / 10));
+        // Step 1 (v132): Read explicit Cambridge-aligned CEFR (A1-C2) & Register metadata per item (zero positional slicing)
+        const taggedWords = allItems.map((item) => {
+          const rawEx1 = item[5] || '';
+          const rawEx2 = item[7] || '';
+          const cleanEx1 = typeof stripClozeMarkers === 'function' ? stripClozeMarkers(rawEx1) : String(rawEx1).replace(/\{\{|\}\}/g, '');
+          const cleanEx2 = typeof stripClozeMarkers === 'function' ? stripClozeMarkers(rawEx2) : String(rawEx2).replace(/\{\{|\}\}/g, '');
+          const cefr = item[9] || 'B2';
+          const register = item[10] || 'Academic';
+          return {
+            w: item[0],
+            ipa: item[1],
+            pos: item[2],
+            vi: item[3],
+            usage: item[4],
+            coll: item[4],
+            ex: cleanEx1,
+            exRaw: rawEx1,
+            exVi: item[6],
+            ex2: cleanEx2,
+            ex2Raw: rawEx2,
+            ex2Vi: item[8],
+            cefr,
+            register,
+            band: ''
+          };
+        });
 
-        // Step 1: Preserve EVERY word's exact original CEFR & Band difficulty from its original lesson slot
-        const taggedWords = [];
-        for (let i = 0; i < numLessons; i++) {
-          const slice = allItems.slice(i * 10, (i + 1) * 10);
-          let cefr = 'B2';
-          let band = '6.0–6.5';
-          if (numLessons >= 10) {
-            cefr = i < 3 ? 'B1' : i < 7 ? 'B2' : 'C1';
-            band = i < 3 ? '5.0–5.5' : i < 7 ? '6.0–6.5' : '7.0–8.0';
-          } else if (numLessons === 3) {
-            cefr = i === 0 ? 'B1' : i === 1 ? 'B2' : 'C1';
-            band = i === 0 ? '5.0–5.5' : i === 1 ? '6.0–6.5' : '7.0–8.0';
-          } else {
-            const ratio = (i + 1) / numLessons;
-            cefr = ratio <= 0.34 ? 'B1' : ratio <= 0.67 ? 'B2' : 'C1';
-            band = cefr === 'B1' ? '5.0–5.5' : cefr === 'B2' ? '6.0–6.5' : '7.0–8.0';
-          }
-          slice.forEach((item) => {
-            const rawEx1 = item[5] || '';
-            const rawEx2 = item[7] || '';
-            const cleanEx1 = typeof stripClozeMarkers === 'function' ? stripClozeMarkers(rawEx1) : String(rawEx1).replace(/\{\{|\}\}/g, '');
-            const cleanEx2 = typeof stripClozeMarkers === 'function' ? stripClozeMarkers(rawEx2) : String(rawEx2).replace(/\{\{|\}\}/g, '');
-            taggedWords.push({
-              w: item[0],
-              ipa: item[1],
-              pos: item[2],
-              vi: item[3],
-              usage: item[4],
-              coll: item[4],
-              ex: cleanEx1,
-              exRaw: rawEx1,
-              exVi: item[6],
-              ex2: cleanEx2,
-              ex2Raw: rawEx2,
-              ex2Vi: item[8],
-              cefr,
-              band
-            });
-          });
-        }
-
-        // Step 2: Sort alphabetically (A -> Z) WITHIN each original difficulty tier (B1, B2, C1)
-        const tierOrder = ['B1', 'B2', 'C1'];
+        // Step 2: Sort alphabetically (A -> Z) WITHIN each true CEFR level (A1 -> C2)
+        const tierOrder = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
         const alphaSort = (a, b) => String(a.w || '').localeCompare(String(b.w || ''), 'en', { sensitivity: 'base' });
         const lessons = [];
         let lessonCounter = 1;
@@ -4351,7 +4459,6 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         tierOrder.forEach((lvl) => {
           const group = taggedWords.filter((w) => w.cefr === lvl).sort(alphaSort);
           if (!group.length) return;
-          const groupBand = group[0].band;
           let start = 0;
           while (start < group.length) {
             const sz = getProgSize(lessonCounter - 1);
@@ -4359,11 +4466,16 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
             start += sz;
             const lessonNum = String(lessonCounter).padStart(2, '0');
             lessonCounter++;
+            const regCounts = {};
+            chunk.forEach((cw) => { regCounts[cw.register] = (regCounts[cw.register] || 0) + 1; });
+            const registers = Object.keys(regCounts).sort((a, b) => regCounts[b] - regCounts[a]);
             lessons.push({
               id: `${t.prefix}-${lessonNum}`,
               title: `Bài ${lessonNum}`,
               cefr: lvl,
-              band: groupBand,
+              register: registers[0] || 'Academic',
+              registers,
+              band: '',
               words: chunk
             });
           }
@@ -4375,7 +4487,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           title: t.title,
           desc: t.desc,
           prefix: t.prefix,
-          categoryLabel: t.categoryLabel || 'TOPIC VOCAB · IELTS',
+          categoryLabel: t.categoryLabel || 'TOPIC VOCAB · CEFR',
           lessons
         };
       });
@@ -4420,7 +4532,8 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
             ex2: r[6] || '',
             ex2Vi: '',
             cefr,
-            band
+            register: (cefr === 'A1' || cefr === 'A2' || cefr === 'B1') ? 'Everyday' : (cefr === 'B2' && !/trang trọng|học thuật|academic|formal/i.test(String(r[4] || '')) ? 'Everyday' : 'Academic'),
+            band: ''
           });
         });
         return words.sort(alphaSort);
@@ -4442,11 +4555,14 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           const num = String(lessonIdx).padStart(2, '0');
           const firstW = slice[0]?.w || '';
           const lastW = slice[slice.length - 1]?.w || '';
+          const regSet = Array.from(new Set(slice.map((sw) => sw.register || 'Everyday')));
           lessons.push({
             id: `${prefix}-${num}`,
             title: `Bài ${num} (${firstW} → ${lastW})`,
             cefr,
-            band,
+            register: regSet[0] || 'Everyday',
+            registers: regSet,
+            band: '',
             words: slice
           });
         }
@@ -4944,7 +5060,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
               <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/35 font-extrabold">${dmT('Word', 'Từ')} ${idx + 1} / ${deck.length}</span>
                 ${sourceBadgeHtml(cur.sourceTag)}
-                ${cur.band ? `<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-bold">${escapeHtml(cur.band)}</span>` : ''}
+                ${cur.cefr ? `<span class="px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${getVocabCefrBadgeClass(cur.cefr)}">${escapeHtml(cur.cefr)}</span>` : ''}${cur.register ? `<span class="px-2 py-0.5 rounded-full border text-[10px] font-bold ${getVocabRegisterBadgeClass(cur.register)}">${getVocabRegisterIcon(cur.register)} ${escapeHtml(cur.register)}</span>` : ''}
                 ${cur.pos ? `<span class="px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 border border-slate-700 text-[10px] font-bold">${escapeHtml(cur.pos)}</span>` : ''}
               </div>
               <div class="text-[11px] text-slate-400">
@@ -5046,7 +5162,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         const submitAnswer = (gaveUp = false) => {
           if (checked) return;
           const typed = (document.getElementById('dmDictInput')?.value || '').trim();
-          const ok = !gaveUp && normalizeDictationStr(typed) === normalizeDictationStr(cur.w);
+          const ok = !gaveUp && (normalizeDictationStr(typed) === normalizeDictationStr(cur.w) || isUkUsSpellingMatch(normalizeDictationStr(typed), normalizeDictationStr(cur.w)));
           checked = true;
           lastResult = { ok, typed, gaveUp };
           enterUnlockAt = Date.now() + 180;
@@ -7280,11 +7396,13 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
     }
 
     const activeTopicIdxBySheet = { cefr: 0, topics: 0, collocations: 0, phrasal: 0, everyday: 0, prepositions: 0, task1_trends: 0, task1_maps: 0 };
+    let activeVocabCefrFilter = 'ALL';
+    let activeVocabRegisterFilter = 'ALL';
 
     function getActiveSheetTopics() {
       if (activeVocabSheet === 'cefr') return VOCAB_CEFR_TOPICS;
       if (activeVocabSheet === 'collocations') return VOCAB_COLLOC_TOPICS;
-      if (activeVocabSheet === 'phrasal') return VOCAB_PHRASAL_TOPICS;
+      if (activeVocabSheet === 'phrasal') return VOCAB_TOPICS;
       if (activeVocabSheet === 'everyday') return VOCAB_EVERYDAY_TOPICS;
       if (activeVocabSheet === 'prepositions') return VOCAB_PREPOSITIONS_TOPICS;
       if (activeVocabSheet === 'task1_trends') return VOCAB_TASK1_TRENDS_TOPICS;
@@ -7454,7 +7572,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         fnEn: 'Sequencing',
         fnVi: 'Trình tự ý',
         wCommon: ['First', 'Second', 'Next', 'Finally'],
-        wAdv: ['Primarily', 'Subsequently', 'Concurrently', 'Ultimately'],
+        wAdv: ['Primarily', 'Subsequently', 'Concurrently', 'Thereafter'],
         sCommon: ['First of all', 'Then', 'After that', 'Finally'],
         sAdv: ['To start off', 'Following that', 'Eventually', 'Last but not least']
       },
@@ -7659,7 +7777,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         topics: {
           eyebrow: 'Thư viện IELTS',
           title: '25 Chủ đề IELTS',
-          subtitle: '12 chủ đề × 100 từ (1.200 từ) · B1 → B2 → C1',
+          subtitle: '25 chủ đề IELTS + Phrasal Verbs (5.161 từ) · CEFR A1 → C2',
           badgePrefix: `CHỦ ĐỀ ${topic.code} · ${totalWordsInTopic} TỪ VỰNG IELTS`,
           unitLabel: 'từ',
         },
@@ -7694,14 +7812,14 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         task1_trends: {
           eyebrow: 'Writing Task 1 · Trends',
           title: '4 Chủ đề Task 1 Trends',
-          subtitle: '4 chủ đề × 30 từ (120 từ) · Band 5.0 → 8.0',
+          subtitle: '4 chủ đề × 30 từ (120 từ) · CEFR B1 → C2',
           badgePrefix: `CHỦ ĐỀ ${topic.code} · ${totalWordsInTopic} TỪ TASK 1 TRENDS`,
           unitLabel: 'từ',
         },
         task1_maps: {
           eyebrow: 'Writing Task 1 · Maps',
           title: '4 Chủ đề Task 1 Maps',
-          subtitle: '4 chủ đề × 30 từ (120 từ) · Band 5.0 → 8.0',
+          subtitle: '4 chủ đề × 30 từ (120 từ) · CEFR B1 → C2',
           badgePrefix: `CHỦ ĐỀ ${topic.code} · ${totalWordsInTopic} TỪ TASK 1 MAPS`,
           unitLabel: 'từ',
         },
@@ -7771,15 +7889,16 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
       const allCardsLbl = document.getElementById('openAllTopicCardsLabel');
       if (allCardsLbl) allCardsLbl.textContent = `Toàn bộ ${totalWordsInTopic} thẻ`;
 
+      const presentCefrs = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].filter((lvl) => topic.lessons.some((l) => l.cefr === lvl));
+      const cefrRangeText = presentCefrs.length > 1 ? `${presentCefrs[0]} → ${presentCefrs[presentCefrs.length - 1]}` : (presentCefrs[0] || 'CEFR');
+      const rangeBadgeEl = document.getElementById('vocabTopicCefrRangeBadge');
+      if (rangeBadgeEl) rangeBadgeEl.textContent = `CEFR ${cefrRangeText}`;
+
       const plTitle = document.getElementById('vocabPlacementTitle');
       const plDesc = document.getElementById('vocabPlacementDesc');
       if (plTitle && plDesc) {
         plTitle.textContent = `Thi vượt cấp & Mở khóa nhanh ${topic.lessons.length} bài`;
-        if (topic.lessons.length >= 10) {
-          plDesc.innerHTML = 'Mỗi chủ đề gồm 10 bài × 10 mục từ với độ khó tăng dần: <strong>Bài 01–03 (B1)</strong> → <strong>Bài 04–07 (B2)</strong> → <strong>Bài 08–10 (C1)</strong>.';
-        } else {
-          plDesc.innerHTML = `Mỗi chủ đề gồm ${topic.lessons.length} bài × 10 mục từ tăng dần độ khó: <strong>Bài 01 (B1 · 5.0–5.5)</strong> → <strong>Bài 02 (B2 · 6.0–6.5)</strong> → <strong>Bài 03 (C1 · 7.0–8.0)</strong>.`;
-        }
+        plDesc.innerHTML = `Lộ trình chuẩn <strong>CEFR (${cefrRangeText})</strong> theo phương pháp Cambridge EVP · Sắp xếp A → Z trong từng bậc và tách rõ văn phong <strong>Everyday · Academic · Idiomatic</strong>.`;
       }
 
       updateSrsBannerCount();
@@ -7811,6 +7930,8 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           const nextIdx = Number(b.dataset.vtopicIdx);
           activeTopicIdxBySheet[activeVocabSheet] = nextIdx;
           activeVocabTopicIdx = nextIdx;
+          activeVocabCefrFilter = 'ALL';
+          activeVocabRegisterFilter = 'ALL';
           renderVocabTopicsView();
         });
       });
@@ -7828,7 +7949,90 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         lucide.createIcons();
         return;
       }
-      listEl.innerHTML = topic.lessons.map((lesson, idx) => {
+      // Render interactive CEFR Level + Register Filter Bar (subtle Band equivalence hint ONLY on level filter bar)
+      const filterBarEl = document.getElementById('vocabCefrFilterBar');
+      if (filterBarEl) {
+        const cefrPills = [
+          { key: 'ALL', label: 'Tất cả CEFR', hint: '' },
+          { key: 'A1-A2', label: 'A1–A2', hint: '≈3.0–3.5' },
+          { key: 'B1', label: 'B1', hint: '≈4.0–5.0' },
+          { key: 'B2', label: 'B2', hint: '≈5.5–6.5' },
+          { key: 'C1', label: 'C1', hint: '≈7.0–8.0' },
+          { key: 'C2', label: 'C2', hint: '≈8.5–9.0' }
+        ];
+        const regPills = [
+          { key: 'ALL', label: 'Tất cả văn phong' },
+          { key: 'Everyday', label: '💬 Everyday' },
+          { key: 'Academic', label: '🎓 Academic' },
+          { key: 'Idiomatic', label: '✨ Idiomatic' }
+        ];
+        const matchCefr = (c, f) => f === 'ALL' || (f === 'A1-A2' ? (c === 'A1' || c === 'A2') : c === f);
+        const countForCefr = (fk) => topic.lessons.reduce((acc, l) => acc + (matchCefr(l.cefr, fk) ? l.words.length : 0), 0);
+        const countForReg = (rk) => topic.lessons.reduce((acc, l) => acc + l.words.filter((w) => rk === 'ALL' || (w.register || 'Academic') === rk).length, 0);
+
+        filterBarEl.innerHTML = `
+          <div class="rounded-2xl bg-[#0b1324] border border-slate-800/90 p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">Lọc CEFR:</span>
+              ${cefrPills.map((p) => {
+                const cnt = countForCefr(p.key);
+                const active = activeVocabCefrFilter === p.key;
+                const disabledCls = (p.key !== 'ALL' && cnt === 0) ? 'opacity-40' : '';
+                return `<button type="button" data-vcefr-filter="${p.key}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${disabledCls} ${
+                  active ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/60 shadow-sm' : 'bg-slate-900/80 text-slate-300 border-slate-700/80 hover:border-slate-500'
+                }">${p.label}${p.hint ? ` <span class="text-[10px] font-normal opacity-75">(${p.hint})</span>` : ''}${p.key !== 'ALL' ? ` <span class="text-[10px] opacity-60">·${cnt}</span>` : ''}</button>`;
+              }).join('')}
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">Văn phong:</span>
+              ${regPills.map((p) => {
+                const cnt = countForReg(p.key);
+                const active = activeVocabRegisterFilter === p.key;
+                const disabledCls = (p.key !== 'ALL' && cnt === 0) ? 'opacity-40' : '';
+                return `<button type="button" data-vreg-filter="${p.key}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${disabledCls} ${
+                  active ? 'bg-indigo-500/25 text-indigo-200 border-indigo-400/60 shadow-sm' : 'bg-slate-900/80 text-slate-300 border-slate-700/80 hover:border-slate-500'
+                }">${p.label}${p.key !== 'ALL' ? ` <span class="text-[10px] opacity-60">·${cnt}</span>` : ''}</button>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+        filterBarEl.querySelectorAll('[data-vcefr-filter]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeVocabCefrFilter = btn.dataset.vcefrFilter;
+            renderVocabTopicsView();
+          });
+        });
+        filterBarEl.querySelectorAll('[data-vreg-filter]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeVocabRegisterFilter = btn.dataset.vregFilter;
+            renderVocabTopicsView();
+          });
+        });
+      }
+
+      const matchCefrLesson = (c) => activeVocabCefrFilter === 'ALL' || (activeVocabCefrFilter === 'A1-A2' ? (c === 'A1' || c === 'A2') : c === activeVocabCefrFilter);
+      const filteredLessons = topic.lessons
+        .map((lesson, origIdx) => ({ lesson, origIdx }))
+        .filter(({ lesson }) => {
+          if (!matchCefrLesson(lesson.cefr)) return false;
+          if (activeVocabRegisterFilter === 'ALL') return true;
+          return (lesson.words || []).some((w) => (w.register || 'Academic') === activeVocabRegisterFilter);
+        });
+
+      if (!filteredLessons.length) {
+        listEl.innerHTML = `
+          <div class="rounded-2xl bg-[#0d1629] border border-slate-800 p-6 text-center space-y-3">
+            <div class="text-sm font-bold text-slate-200">Không có bài học nào khớp bộ lọc CEFR (${escapeHtml(activeVocabCefrFilter)}) · Văn phong (${escapeHtml(activeVocabRegisterFilter)}) trong chủ đề này.</div>
+            <button type="button" id="resetVocabFiltersBtn" class="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 text-xs font-bold transition">Đặt lại bộ lọc</button>
+          </div>
+        `;
+        const rb = document.getElementById('resetVocabFiltersBtn');
+        if (rb) rb.addEventListener('click', () => { activeVocabCefrFilter = 'ALL'; activeVocabRegisterFilter = 'ALL'; renderVocabTopicsView(); });
+        lucide.createIcons();
+        return;
+      }
+
+      listEl.innerHTML = filteredLessons.map(({ lesson, origIdx: idx }) => {
         const manuallyUnlocked = isVocabLessonManuallyUnlocked(lesson.id);
         const unlocked = isVocabLessonUnlocked(topic, idx);
         const prog = getVocabLessonProg(lesson.id);
@@ -7837,18 +8041,17 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         const drillsUnlocked = bypassLock || (unlocked && prog.quizDone);
         const statusText = prog.quizDone ? 'Đã xong' : unlocked ? 'Đang học' : 'Chưa mở';
         const statusClass = prog.quizDone ? 'bg-emerald-500/20 text-emerald-300' : unlocked ? 'bg-indigo-500/20 text-indigo-300' : 'bg-slate-800 text-slate-400';
-        const cefrClass = lesson.cefr === 'B1'
-          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
-          : lesson.cefr === 'B2'
-            ? 'bg-sky-500/15 text-sky-300 border-sky-400/35'
-            : 'bg-amber-500/15 text-amber-300 border-amber-400/35';
+        const cefrClass = getVocabCefrBadgeClass(lesson.cefr);
+        const lessonRegs = (lesson.registers && lesson.registers.length ? lesson.registers : [lesson.register || 'Academic']).slice(0, 2);
+        const regBadgesHtml = lessonRegs.map((rg) => `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${getVocabRegisterBadgeClass(rg)}">${getVocabRegisterIcon(rg)} ${escapeHtml(rg)}</span>`).join('');
 
         return `
           <div class="rounded-2xl bg-[#0d1629] border ${unlocked ? 'border-indigo-500/35' : 'border-slate-800/80 opacity-75'} p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5">
+              <div class="flex flex-wrap items-center gap-2">
                 <h3 class="text-base font-extrabold text-white">${escapeHtml(lesson.title)}</h3>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${cefrClass}">${lesson.cefr} · Band ${lesson.band}</span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${cefrClass}">CEFR ${escapeHtml(lesson.cefr)}</span>
+                ${regBadgesHtml}
                 <span class="text-xs text-slate-400">${lesson.words.length} mục từ</span>
               </div>
               <div class="flex flex-wrap items-center gap-2.5">
@@ -8814,7 +9017,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           draw(true);
           return;
         }
-        if (cleanInput === cleanTarget) {
+        if (cleanInput === cleanTarget || isUkUsSpellingMatch(cleanInput, cleanTarget)) {
           checkState = 'correct';
           playReflexChime(true);
           if (!cardCountedWrong) {
@@ -9011,7 +9214,8 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
                       ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45'
                       : 'bg-indigo-500/20 text-indigo-200 border-indigo-400/45'
                   }">${(activeVocabSheet === 'everyday' || activeVocabSheet === 'phrasal') ? '🎙️ SPEAKING' : '✍️ WRITING'}</span>
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35 whitespace-nowrap shrink-0">${escapeHtml(cur.cefr || 'B2')} · Band ${escapeHtml(cur.band || '6.0')}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap shrink-0 ${getVocabCefrBadgeClass(cur.cefr || 'B2')}">CEFR ${escapeHtml(cur.cefr || 'B2')}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap shrink-0 ${getVocabRegisterBadgeClass(cur.register || 'Academic')}">${getVocabRegisterIcon(cur.register || 'Academic')} ${escapeHtml(cur.register || 'Academic')}</span>
                   <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(posLabel)}</span>
                 </div>
               </div>
@@ -9196,7 +9400,10 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
             <div id="fcEnSurface" class="rounded-3xl bg-gradient-to-br from-[#0c3f3d] via-[#0c3538] to-[#0a2930] border border-emerald-400/30 p-6 sm:p-10 min-h-[340px] flex flex-col justify-between shadow-2xl cursor-pointer select-none">
               <div class="flex items-center justify-between gap-2">
                 <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-emerald-200/85">${escapeHtml(categoryTag)}</div>
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-950/60 text-emerald-200 border border-emerald-400/35">${escapeHtml(cur.cefr || 'B2')} · Band ${escapeHtml(cur.band || '6.0')}</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${getVocabCefrBadgeClass(cur.cefr || 'B2')}">CEFR ${escapeHtml(cur.cefr || 'B2')}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${getVocabRegisterBadgeClass(cur.register || 'Academic')}">${getVocabRegisterIcon(cur.register || 'Academic')} ${escapeHtml(cur.register || 'Academic')}</span>
+                </div>
               </div>
 
               <div class="text-center space-y-4 my-6">
@@ -9468,7 +9675,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         });
         document.getElementById('fcSaveBankBtn')?.addEventListener('click', () => {
           if (!state.vocabBank.some((x) => x.word.toLowerCase() === cur.w.toLowerCase())) {
-            state.vocabBank.unshift({ word: cur.w, meaning: cur.vi, band: cur.band || '6.0', example: usageLine });
+            state.vocabBank.unshift({ word: cur.w, meaning: cur.vi, band: cur.cefr || 'B2', register: cur.register || 'Academic', example: usageLine });
           }
           updateSrsCard(cur, 'again', topic);
           showToast(`Đã đưa "${cur.w}" vào hàng đợi Ôn tập SRS & Sổ từ!`);
@@ -9809,7 +10016,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
     function getBandforgeVocabIndex() {
       if (_bfVocabIndexCache) return _bfVocabIndexCache;
       const map = Object.create(null);
-      const addEntry = (w, ipa, vi, pos, usage, ex, ex2, ex2Vi, cefr, band, topicTitle) => {
+      const addEntry = (w, ipa, vi, pos, usage, ex, ex2, ex2Vi, cefr, band, topicTitle, register) => {
         const key = String(w || '').trim().toLowerCase();
         if (!key) return;
         const existing = map[key];
@@ -9824,6 +10031,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
             ex2: ex2 || '',
             ex2Vi: ex2Vi || '',
             cefr: cefr || '',
+            register: register || '',
             band: band || '',
             topics: topicTitle ? [topicTitle] : []
           };
@@ -9838,6 +10046,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           if (!existing.ex && ex) existing.ex = ex;
           if (!existing.ex2 && ex2) existing.ex2 = ex2;
           if (!existing.cefr && cefr) existing.cefr = cefr;
+          if (!existing.register && register) existing.register = register;
           if (!existing.band && band) existing.band = band;
           if (topicTitle && !existing.topics.includes(topicTitle)) existing.topics.push(topicTitle);
         }
@@ -9849,7 +10058,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           (t.lessons || []).forEach((l) => {
             (l.words || []).forEach((w) => addEntry(
               w.w, w.ipa, w.vi, w.pos, w.coll || w.usage, w.ex, w.ex2, w.ex2Vi,
-              w.cefr || l.cefr || '', w.band || l.band || '', tTitle
+              w.cefr || l.cefr || '', w.band || l.band || '', tTitle, w.register || l.register || ''
             ));
           });
         });
@@ -10167,7 +10376,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         return `(?:${parts.join('|')})`;
       }
 
-      // v129: Shared inflection/multi-word pattern builder used by both blankWordInSentence() and swapWordInSentence()
+      // v132: Shared inflection/multi-word pattern builder used by both blankWordInSentence() and swapWordInSentence()
       function _buildTargetWordPatterns(targetWord) {
         const w = String(targetWord || '').trim();
         if (!w) return [];
@@ -10203,7 +10412,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         return patterns;
       }
 
-      // v129: Explicit {{...}} cloze marker helpers (0% answer-leak standard)
+      // v132: Explicit {{...}} cloze marker helpers (0% answer-leak standard)
       function stripClozeMarkers(sentence) {
         return String(sentence || '').replace(/\{\{|\}\}/g, '');
       }
@@ -10223,7 +10432,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         const s = String(sentence || '').trim();
         const w = String(targetWord || '').trim();
         if (!s || !w) return '';
-        // Priority 1 (v129): Explicit {{...}} markers guarantee 0% leak & handle split phrasal verbs
+        // Priority 1 (v132): Explicit {{...}} markers guarantee 0% leak & handle split phrasal verbs
         if (/\{\{[^}]+\}\}/.test(s)) {
           return s.replace(/\{\{[^}]+\}\}/g, '_______');
         }
@@ -10254,7 +10463,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         return out.replace(/\s{2,}/g, ' ').trim();
       }
 
-      // v129: Uses shared _buildTargetWordPatterns(), preserves sentence-start capitalization,
+      // v132: Uses shared _buildTargetWordPatterns(), preserves sentence-start capitalization,
       // and returns null instead of appending dead-giveaway "(replacement)." parentheses.
       function swapWordInSentence(sentence, targetWord, replacementWord) {
         const s = String(sentence || '').trim();
@@ -10504,7 +10713,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
             const useEx2 = (i % 3 === 1) && wObj.ex2 && wObj.ex2Vi;
             const candVi = useEx2 ? wObj.ex2Vi : wObj.exVi;
             const candEn = stripClozeMarkers(useEx2 ? wObj.ex2 : wObj.ex);
-            // v129: Verified Peer-Sentence Distractors (100% natural, grammatical English — zero spliced grammar errors or parenthetical leaks)
+            // v132: Verified Peer-Sentence Distractors (100% natural, grammatical English — zero spliced grammar errors or parenthetical leaks)
             const peerSents = [];
             const seenSent = new Set([candEn.toLowerCase()]);
             const peerCandidates = [...distObjs, ...shuffleArr(distractorPool.filter((x) => x.w.toLowerCase() !== wObj.w.toLowerCase()))];
@@ -10599,8 +10808,8 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         const nt = normalizeVocabTyped(typed);
         const nw = normalizeVocabTyped(wObj.w);
         if (!nt) return false;
-        if (nt === nw) return true;
-        if (clozeSpan && nt === normalizeVocabTyped(clozeSpan)) return true;
+        if (nt === nw || isUkUsSpellingMatch(nt, nw)) return true;
+        if (clozeSpan && (nt === normalizeVocabTyped(clozeSpan) || isUkUsSpellingMatch(nt, normalizeVocabTyped(clozeSpan)))) return true;
         if (typeof VOCAB_SYNONYM_GROUPS !== 'undefined') {
           for (const grp of VOCAB_SYNONYM_GROUPS) {
             const normGrp = grp.map(normalizeVocabTyped);
@@ -11188,11 +11397,13 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           const rawVal = (body.querySelector(`[data-dict-inp="${wi}"]`)?.value || '').trim();
           const val = rawVal.toLowerCase();
           const res = document.getElementById(`dict-res-${wi}`);
-          if (val === wObj.w.toLowerCase()) {
+          const exactDictMatch = val === wObj.w.toLowerCase();
+          const ukUsDictMatch = !exactDictMatch && isUkUsSpellingMatch(val, wObj.w);
+          if (exactDictMatch || ukUsDictMatch) {
             ok++;
             document.getElementById(`dict-exp-${wi}`)?.classList.remove('hidden');
             res.className = 'text-xs font-semibold text-emerald-400 shrink-0';
-            res.textContent = '✓ Đúng';
+            res.textContent = ukUsDictMatch ? '✓ Đúng (UK/US)' : '✓ Đúng';
           } else {
             updateSrsCard(wObj, 'again', topic);
             document.getElementById(`dict-exp-${wi}`)?.classList.remove('hidden');
@@ -20858,7 +21069,7 @@ Return EXACTLY these 5 tagged blocks:
       return buildLearned200TopUp(results, seenEn);
     }
 
-    // ==================== v129 MEGA REWRITE EXPANSION ====================
+    // ==================== v132 MEGA REWRITE EXPANSION ====================
     const REWRITE_WORKPLACE_DATA = [["Emails · Follow-up", "Mình gửi email này để nhắc lại tiến độ phần báo cáo tài chính quý này ạ.", "I'm writing to follow up on the status of this quarter's financial report.", "follow up on the status of..."], ["Emails · Follow-up", "Mong nhận được phản hồi sớm từ bạn trước thứ Sáu tuần này.", "I look forward to hearing back from you by this Friday.", "look forward to hearing back by..."], ["Emails · Follow-up", "Vui lòng xem file đính kèm để biết chi tiết ngân sách đã cập nhật.", "Please find the updated budget details attached.", "Please find ... attached."], ["Emails · Follow-up", "Cảm ơn bạn đã phản hồi nhanh chóng và cung cấp đầy đủ thông tin.", "Thank you for your prompt reply and for providing all the necessary details.", "prompt reply"], ["Emails · Follow-up", "Nếu cần thêm thông tin gì, bạn cứ thoải mái liên hệ lại với mình nhé.", "Please feel free to reach out if you need any further information.", "feel free to reach out"], ["Emails · Follow-up", "Mình xin phép CC quản lý nhóm vào luồng email này để anh ấy nắm thông tin.", "I'm looping in our team manager on this thread to keep him in the loop.", "loop in / keep ... in the loop"], ["Emails · Follow-up", "Cho mình xác nhận lại rằng bạn đã nhận được bản hợp đồng đã ký chưa ạ?", "Could you please confirm that you have received the signed contract?", "confirm that you have received"], ["Emails · Follow-up", "Thành thật xin lỗi vì đã để bạn đợi lâu — hôm qua mình đi công tác cả ngày.", "Apologies for the delayed response; I was traveling for work all day yesterday.", "Apologies for the delayed response"], ["Emails · Follow-up", "Để rõ ràng hơn, mình xin tóm tắt lại ba đầu việc chính đã thống nhất.", "Just to clarify, here is a quick recap of the three action items we agreed on.", "a quick recap of ... action items"], ["Emails · Follow-up", "Bạn vui lòng kiểm tra lại số liệu ở trang 3 và phản hồi giúp mình trước trưa nay nhé.", "Could you double-check the figures on page 3 and get back to me before noon?", "double-check / get back to me"], ["Emails · Follow-up", "Mình đã đính kèm bản chỉnh sửa cuối cùng kèm phần đánh dấu thay đổi.", "I've attached the final revision with all tracked changes highlighted.", "final revision / tracked changes"], ["Emails · Follow-up", "Rất xin lỗi vì sự nhầm lẫn ở email trước — mình xin gửi lại đường link đúng ạ.", "Sorry for the confusion in my previous email—here is the correct link.", "Sorry for the confusion"], ["Emails · Follow-up", "Nhờ bạn duyệt giúp bản đề xuất này để đội thiết kế kịp triển khai vào sáng mai.", "Could you please sign off on this proposal so the design team can kick off tomorrow morning?", "sign off on / kick off"], ["Emails · Follow-up", "Mình chỉ nhắn nhẹ nhắc hạn nộp hồ sơ sẽ kết thúc vào 17h chiều nay.", "Just a gentle reminder that the submission deadline closes at 5 PM today.", "gentle reminder"], ["Emails · Follow-up", "Vui lòng bỏ qua email tự động lúc nãy do hệ thống đang bảo trì.", "Please disregard the earlier automated email while our system was under maintenance.", "Please disregard"], ["Emails · Follow-up", "Mình sẽ nghỉ phép từ thứ Hai đến thứ Tư và có anh Nam hỗ trợ thay mình.", "I'll be out of the office from Monday to Wednesday; Nam will cover for me while I'm away.", "out of the office / cover for me"], ["Emails · Follow-up", "Bạn có thể chuyển tiếp thư mời này cho các thành viên phòng kế toán được không?", "Would you mind forwarding this invitation to the accounting team?", "Would you mind forwarding..."], ["Emails · Follow-up", "Mình đang chờ bên pháp lý phê duyệt cuối cùng rồi sẽ cập nhật ngay cho bạn.", "I'm currently awaiting final approval from Legal and will update you as soon as it clears.", "awaiting final approval"], ["Emails · Follow-up", "Cảm ơn bạn đã nêu ra điểm này — mình sẽ kiểm tra và trả lời trong ngày hôm nay.", "Thanks for flagging this; I'll look into it and get back to you later today.", "Thanks for flagging this / look into it"], ["Emails · Follow-up", "Nếu không có ý kiến bổ sung nào khác, chúng ta sẽ tiến hành theo phương án B nhé.", "Unless there are any objections, we'll proceed with Option B.", "Unless there are any objections"], ["Emails · Follow-up", "Mình xin phép cập nhật lại địa chỉ nhận hóa đơn cho đơn hàng tháng này.", "I'm writing to update the billing address for this month's invoice.", "billing address / invoice"], ["Emails · Follow-up", "Rất trân trọng sự kiên nhẫn của bạn trong thời gian chúng tôi xử lý yêu cầu này.", "We truly appreciate your patience while we work through this request.", "appreciate your patience"], ["Emails · Follow-up", "Để tiết kiệm thời gian trao đổi qua email, mình gọi nhanh cho bạn 5 phút được không?", "To save a few back-and-forth emails, could I give you a quick five-minute call?", "back-and-forth emails"], ["Emails · Follow-up", "Mình xác nhận đã hoàn tất thanh toán và đính kèm ủy nhiệm chi bên dưới.", "I'm confirming that payment has been completed, with the transfer receipt attached below.", "payment has been completed"], ["Emails · Follow-up", "Chúc bạn một tuần làm việc hiệu quả và nhiều năng lượng!", "Wishing you a productive and energizing week ahead!", "productive week ahead"], ["Meetings · Scheduling", "Mình muốn đặt một cuộc họp 30 phút để thống nhất kế hoạch ra mắt sản phẩm.", "I'd like to schedule a 30-minute meeting to align on the product launch plan.", "align on ..."], ["Meetings · Scheduling", "Khung giờ 10 giờ sáng mai bên bạn có trống không?", "Does 10 AM tomorrow work on your end?", "Does ... work on your end?"], ["Meetings · Scheduling", "Trước khi bắt đầu, mình điểm qua nhanh nội dung chương trình họp hôm nay nhé.", "Before we dive in, let's quickly walk through today's agenda.", "dive in / walk through the agenda"], ["Meetings · Scheduling", "Do thời gian có hạn, mình chuyển phần thảo luận này sang mục cuối nhé.", "In the interest of time, let's park this discussion and revisit it at the end.", "In the interest of time / park this"], ["Meetings · Scheduling", "Xin lỗi mọi người mình vào họp trễ 5 phút vì cuộc họp trước bị kéo dài.", "Sorry I'm five minutes late—my previous meeting ran over.", "ran over"], ["Meetings · Scheduling", "Mình không nghe rõ lắm, bạn nói lại ý vừa rồi giúp cả nhóm được không?", "Sorry, I didn't quite catch that—could you repeat your last point for the group?", "didn't quite catch that"], ["Meetings · Scheduling", "Mọi người thấy đề xuất vừa rồi thế nào — có ai có góc nhìn khác không?", "What are everyone's thoughts on that proposal—any differing perspectives?", "What are everyone's thoughts on..."], ["Meetings · Scheduling", "Chúng ta đang hơi đi lạc đề rồi, quay lại câu hỏi chính nhé.", "We're getting slightly off track—let's circle back to the main question.", "off track / circle back to"], ["Meetings · Scheduling", "Mình xin phép tóm tắt lại ai sẽ phụ trách từng đầu việc sau cuộc họp này.", "Let's quickly recap who owns each action item coming out of this meeting.", "owns each action item"], ["Meetings · Scheduling", "Bạn có thể ghi chép biên bản họp hôm nay giúp nhóm được không?", "Could you take the meeting minutes for today's session?", "take the meeting minutes"], ["Meetings · Scheduling", "Cảm ơn cả nhóm — mình xin kết thúc sớm 5 phút để mọi người chuẩn bị cho lịch tiếp theo.", "Thanks everyone—I'll give you five minutes back before your next call.", "give you five minutes back"], ["Meetings · Scheduling", "Mình có thể mời thêm bên kỹ thuật tham gia 15 phút đầu để làm rõ yêu cầu không?", "Could we bring Engineering in for the first 15 minutes to clarify the requirements?", "bring ... in to clarify"], ["Meetings · Scheduling", "Mục tiêu chính của buổi họp hôm nay là chốt được phương án giá cuối cùng.", "The main goal of today's meeting is to finalize our pricing proposal.", "finalize our pricing proposal"], ["Meetings · Scheduling", "Ý tưởng đó rất hay — mình sẽ đưa nó vào danh sách theo dõi tuần sau.", "That's a great point—I'll add it to next week's tracker.", "add it to next week's tracker"], ["Meetings · Scheduling", "Mình chia sẻ màn hình rồi đó, mọi người đã thấy slide chưa ạ?", "I've shared my screen—can everyone see the slides clearly?", "shared my screen"], ["Meetings · Scheduling", "Nếu ai bận đột xuất thì vui lòng báo trước ít nhất 2 tiếng để nhóm sắp xếp nhé.", "Please let the group know at least two hours in advance if anything comes up.", "if anything comes up"], ["Meetings · Scheduling", "Buổi họp định kỳ sáng thứ Hai tuần này sẽ được dời sang thứ Ba cùng giờ.", "This week's Monday stand-up has been moved to Tuesday at the same time.", "stand-up has been moved to"], ["Meetings · Scheduling", "Tôi hoàn toàn đồng ý với hướng đi của bạn và sẵn sàng hỗ trợ phần dữ liệu.", "I'm completely on board with your approach and happy to support the data side.", "on board with your approach"], ["Meetings · Scheduling", "Cho mình xin phép ngắt lời một giây để bổ sung một lưu ý quan trọng về rủi ro.", "Sorry to jump in for a second, but I'd like to flag one key risk here.", "Sorry to jump in / flag a risk"], ["Meetings · Scheduling", "Mình sẽ gửi thư mời lịch họp kèm đường link Google Meet ngay sau cuộc trò chuyện này.", "I'll send out the calendar invite with the Meet link right after this chat.", "send out the calendar invite"], ["Meetings · Scheduling", "Lúc 2 giờ chiều mình có lịch trùng, mình dời sang 3 giờ 30 được không bạn?", "I have a conflict at 2 PM—could we push it to 3:30 PM instead?", "have a conflict / push it to"], ["Meetings · Scheduling", "Cảm ơn bạn đã dành thời gian tham gia dù lịch trình khá gấp.", "Thanks for making time on such short notice.", "on such short notice"], ["Meetings · Scheduling", "Mình muốn nghe ý kiến từ bộ phận kinh doanh trước khi đưa ra quyết định cuối.", "I'd love to hear Sales' input before we make the final call.", "hear ... input / make the final call"], ["Meetings · Scheduling", "Buổi họp hôm nay đã bao quát hết các mục chính — cảm ơn mọi người rất nhiều.", "That covers everything on the agenda today—thank you all for joining.", "covers everything on the agenda"], ["Meetings · Scheduling", "Hẹn gặp lại mọi người vào buổi rà soát tiến độ sáng thứ Sáu nhé.", "See you all at Friday's progress review.", "progress review"], ["Presentations · Reports", "Hôm nay mình sẽ trình bày ngắn gọn kết quả kinh doanh quý III và kế hoạch quý IV.", "Today I'll walk you through our Q3 results and our roadmap for Q4.", "walk you through ... roadmap"], ["Presentations · Reports", "Như các bạn thấy trên biểu đồ này, doanh thu đã tăng 18% so với cùng kỳ năm ngoái.", "As you can see on this chart, revenue rose 18% year over year.", "year over year"], ["Presentations · Reports", "Điểm mấu chốt rút ra từ dữ liệu là khách hàng quay lại chiếm phần lớn tăng trưởng.", "The key takeaway from the data is that repeat customers drive most of our growth.", "key takeaway"], ["Presentations · Reports", "Mình xin chuyển sang phần phân tích chi phí và biên lợi nhuận.", "Let's move on to the cost breakdown and profit margins.", "move on to the cost breakdown"], ["Presentations · Reports", "Con số này cho thấy chiến dịch mới đã vượt mục tiêu ban đầu đề ra.", "These figures indicate that the new campaign outperformed our initial target.", "outperformed our initial target"], ["Presentations · Reports", "Mình giữ phần câu hỏi lại đến cuối bài để đảm bảo đúng tiến độ nhé.", "I'll save questions for the end to keep us on schedule.", "save questions for the end"], ["Presentations · Reports", "So với quý trước, tỷ lệ rời bỏ khách hàng đã giảm xuống mức thấp nhất trong năm.", "Compared with the previous quarter, churn dropped to its lowest level this year.", "churn dropped to its lowest level"], ["Presentations · Reports", "Tóm lại, có ba ưu tiên chiến lược mà chúng ta cần tập trung ngay tháng tới.", "To sum up, there are three strategic priorities we need to tackle next month.", "three strategic priorities"], ["Presentations · Reports", "Mời các bạn nhìn vào cột ngoài cùng bên phải để thấy dự báo cho năm 2027.", "Please take a look at the far-right column for our 2027 forecast.", "far-right column / forecast"], ["Presentations · Reports", "Câu hỏi rất hay — hiện tại mình chưa có số liệu chính xác, mình sẽ gửi lại sau buổi họp.", "That's a great question—I don't have the exact number handy, so I'll follow up after the meeting.", "don't have the exact number handy"], ["Presentations · Reports", "Nguyên nhân chính dẫn đến sự sụt giảm tạm thời là do chi phí vận chuyển tăng cao.", "The temporary dip was mainly driven by rising shipping costs.", "mainly driven by"], ["Presentations · Reports", "Biểu đồ tiếp theo so sánh hiệu suất giữa ba khu vực thị trường trọng điểm.", "The next slide compares performance across our three core regional markets.", "core regional markets"], ["Presentations · Reports", "Chúng ta đang đi đúng hướng để đạt mốc doanh thu cả năm trước tháng 12.", "We're well on track to hit our full-year revenue target ahead of December.", "well on track to hit"], ["Presentations · Reports", "Đáng chú ý là kênh trực tuyến đã đóng góp hơn một nửa lượng đơn hàng mới.", "Notably, the online channel accounted for over half of all new orders.", "accounted for over half"], ["Presentations · Reports", "Mình sẽ giải thích ngắn gọn giả định đằng sau mô hình dự báo này.", "Let me briefly explain the key assumptions behind this forecast model.", "key assumptions behind"], ["Presentations · Reports", "Nếu chúng ta tăng ngân sách thêm 10%, tỷ suất hoàn vốn dự kiến sẽ đạt mức hòa vốn vào quý II.", "A 10% budget increase should bring our projected ROI to breakeven by Q2.", "projected ROI / breakeven"], ["Presentations · Reports", "Phần phụ lục cuối báo cáo chứa toàn bộ bảng số liệu gốc để mọi người đối chiếu.", "The appendix at the end contains all raw data tables for your reference.", "appendix / raw data tables"], ["Presentations · Reports", "Xin mời xem tóm tắt điều hành một trang dành riêng cho ban lãnh đạo.", "Here is a one-page executive summary prepared for leadership.", "executive summary"], ["Presentations · Reports", "Báo cáo này đã đối chiếu cả nguồn dữ liệu nội bộ lẫn số liệu thị trường mới nhất.", "This report cross-checks both internal records and the latest market benchmarks.", "cross-checks / market benchmarks"], ["Presentations · Reports", "Dựa trên kết quả này, mình khuyến nghị chúng ta mở rộng thí điểm sang thị trường Đà Nẵng.", "Based on these findings, I recommend expanding the pilot to the Da Nang market.", "expanding the pilot"], ["Presentations · Reports", "Không biết phần trình bày vừa rồi có chỗ nào cần mình làm rõ thêm không ạ?", "Is there anything in that section that you'd like me to clarify further?", "clarify further"], ["Presentations · Reports", "Tỷ lệ tăng trưởng kép hàng năm duy trì ổn định ở mức 12% trong ba năm liền.", "Our compound annual growth rate held steady at 12% for three consecutive years.", "compound annual growth rate"], ["Presentations · Reports", "Nhìn chung, triển vọng quý tới rất tích cực nhưng vẫn cần theo dõi sát biến động tỷ giá.", "Overall, next quarter's outlook is positive, though we should watch exchange-rate volatility closely.", "outlook is positive / volatility"], ["Presentations · Reports", "Cảm ơn ban lãnh đạo đã lắng nghe — giờ mình sẵn sàng giải đáp mọi câu hỏi ạ.", "Thank you all for your time—I'm happy to open the floor for questions.", "open the floor for questions"], ["Presentations · Reports", "Mình sẽ gửi bản PDF của slide thuyết trình kèm ghi chú ngay chiều nay.", "I'll circulate the PDF deck along with my speaker notes later this afternoon.", "circulate the PDF deck"], ["Teamwork · Delegation", "Bạn có thể hỗ trợ mình kiểm tra lại phần định dạng của báo cáo trước 4 giờ không?", "Could you help review the report formatting before 4 PM?", "review the report formatting"], ["Teamwork · Delegation", "Mình sẽ phụ trách phần phân tích dữ liệu, còn bạn lo phần trình bày slide nhé.", "I'll take the lead on the data analysis, and you can handle the slide deck.", "take the lead on"], ["Teamwork · Delegation", "Tuần này khối lượng việc hơi dày, mình cần phân bổ lại để tránh trễ hạn.", "Workload is tight this week, so we should rebalance tasks to avoid missing the deadline.", "rebalance tasks"], ["Teamwork · Delegation", "Cảm ơn bạn đã nhảy vào hỗ trợ đúng lúc khi nhóm thiếu người!", "Thanks a lot for stepping in when the team was short-handed!", "stepping in / short-handed"], ["Teamwork · Delegation", "Nếu gặp vướng mắc nào trong quá trình làm, cứ nhắn mình ngay đừng ngại nhé.", "If you run into any blockers, ping me right away—don't hesitate to ask.", "run into any blockers"], ["Teamwork · Delegation", "Chúng ta cùng thống nhất lại tiêu chí hoàn thành để khỏi phải sửa đi sửa lại nhiều lần.", "Let's align on the definition of done so we don't have to rework things later.", "definition of done / rework"], ["Teamwork · Delegation", "Hôm nay mình xong sớm phần của mình rồi, có việc gì mình phụ bạn được không?", "I wrapped up my part early today—is there anything I can take off your plate?", "take off your plate"], ["Teamwork · Delegation", "Mình đã cập nhật toàn bộ tiến độ lên bảng quản lý công việc chung rồi nhé.", "I've updated the status of every task on our shared project board.", "shared project board"], ["Teamwork · Delegation", "Hôm nay nhóm mình giữ nhịp phối hợp rất tốt để kịp giao dự án cho khách.", "Great teamwork today everyone—we kept things moving smoothly to deliver on time.", "kept things moving smoothly"], ["Teamwork · Delegation", "Mình xin phép nhờ bên thiết kế chỉnh lại màu biểu đồ cho dễ nhìn hơn trên màn chiếu.", "I'll ask the design team to tweak the chart colors for better readability on screen.", "tweak the chart colors"], ["Teamwork · Delegation", "Phần việc này cần sự phối hợp chặt giữa phòng marketing và phòng sản phẩm.", "This initiative requires close collaboration between Marketing and Product.", "close collaboration between"], ["Teamwork · Delegation", "Mình sẽ bàn giao toàn bộ tài liệu dự án trước khi chuyển sang bộ phận mới.", "I'll complete a thorough handover of all project files before moving to the new team.", "thorough handover"], ["Teamwork · Delegation", "Đầu việc này đang ở mức ưu tiên cao nhất, mọi người tập trung xử lý trước nhé.", "This task is top priority right now—let's tackle it before anything else.", "top priority"], ["Teamwork · Delegation", "Bạn cứ làm bản nháp trước rồi tụi mình ngồi lại cùng góp ý hoàn thiện.", "Go ahead and put together a rough draft, and we'll refine it together.", "rough draft / refine it together"], ["Teamwork · Delegation", "Rất xin lỗi nhóm vì mình cập nhật trễ — mình sẽ bổ sung ngay trong tối nay.", "Sorry team for the late update—I'll fill in my section tonight.", "fill in my section"], ["Teamwork · Delegation", "Việc chia nhỏ mục tiêu lớn thành từng mốc tuần giúp nhóm dễ theo dõi hơn hẳn.", "Breaking the big goal into weekly milestones makes progress much easier to track.", "weekly milestones"], ["Teamwork · Delegation", "Tôi tin tưởng hoàn toàn vào cách bạn xử lý dự án này — cứ chủ động quyết định nhé.", "I trust your judgment on this project—feel free to take ownership.", "take ownership"], ["Teamwork · Delegation", "Đừng làm một mình nếu quá tải; hãy chia sẻ để cả nhóm cùng tìm giải pháp.", "Don't carry it alone if you're overwhelmed; speak up so we can solve it together.", "carry it alone / speak up"], ["Teamwork · Delegation", "Chúng ta đang chờ đầu vào từ bên kho vận thì mới chốt được lịch giao hàng.", "We're currently blocked by Logistics before we can lock in the delivery schedule.", "blocked by / lock in"], ["Teamwork · Delegation", "Cảm ơn bạn đã ghi nhận công sức của cả nhóm trong buổi tổng kết vừa rồi.", "Thanks for giving the whole team credit during the wrap-up.", "giving ... credit"], ["Teamwork · Delegation", "Mình muốn chắc chắn cả hai đều hiểu thống nhất về phạm vi dự án.", "I want to make sure we're on the same page regarding the project scope.", "on the same page"], ["Teamwork · Delegation", "Bạn phụ trách liên hệ với nhà cung cấp để xin báo giá mới nhất nhé?", "Could you take point on reaching out to the vendor for an updated quote?", "take point on"], ["Teamwork · Delegation", "Nhóm mình nên kiểm tra nhanh mỗi sáng 10 phút để phát hiện sớm trở ngại.", "A quick 10-minute morning check-in helps us catch roadblocks early.", "catch roadblocks early"], ["Teamwork · Delegation", "Rất vui được làm việc cùng bạn trong dự án này — mọi thứ trôi chảy hơn mình nghĩ!", "It's been a pleasure collaborating with you on this—things went way smoother than expected!", "pleasure collaborating"], ["Teamwork · Delegation", "Nếu kế hoạch thay đổi, tụi mình sẽ thống nhất phương án dự phòng ngay lập tức.", "If the plan shifts, we'll activate our backup plan right away.", "backup plan"], ["Client · Negotiation", "Chúng tôi rất trân trọng cơ hội được đồng hành cùng quý công ty trong dự án này.", "We truly appreciate the opportunity to partner with your company on this project.", "partner with your company"], ["Client · Negotiation", "Để đáp ứng ngân sách của bên bạn, chúng tôi có thể đề xuất gói triển khai theo giai đoạn.", "To fit within your budget, we can propose a phased rollout plan.", "phased rollout plan"], ["Client · Negotiation", "Mức giá này đã bao gồm hỗ trợ kỹ thuật và bảo trì miễn phí trong 12 tháng đầu.", "This quote includes technical support and free maintenance for the first 12 months.", "This quote includes"], ["Client · Negotiation", "Nếu ký hợp đồng dài hạn 2 năm, chúng tôi có thể chiết khấu thêm 10%.", "For a two-year commitment, we're able to offer an additional 10% discount.", "two-year commitment"], ["Client · Negotiation", "Thành thật xin lỗi về sự bất tiện này — tôi sẽ trực tiếp theo dõi xử lý cho bên bạn.", "I sincerely apologize for the inconvenience—I'll personally oversee getting this resolved for you.", "personally oversee"], ["Client · Negotiation", "Chúng ta có thể tìm phương án trung hòa đảm bảo tiến độ cho cả hai bên không?", "Can we find a middle ground that keeps the timeline realistic for both sides?", "find a middle ground"], ["Client · Negotiation", "Mình xin phép xác nhận lại toàn bộ yêu cầu trước khi đội kỹ thuật bắt đầu làm.", "Let me double-check all requirements before our engineering team begins work.", "double-check all requirements"], ["Client · Negotiation", "Đề xuất này hoàn toàn phù hợp với mục tiêu tối ưu chi phí mà bên bạn đang hướng tới.", "This solution aligns closely with your goal of optimizing operational costs.", "aligns closely with"], ["Client · Negotiation", "Rất tiếc chúng tôi không thể rút ngắn thời gian xuống 3 ngày mà vẫn đảm bảo chất lượng.", "Unfortunately, we can't compress the timeline to three days without compromising quality.", "without compromising quality"], ["Client · Negotiation", "Bạn cần mình bổ sung thêm ví dụ dự án tương tự trước khi trình sếp duyệt không?", "Would it help if I shared a similar case study before you present this to leadership?", "similar case study"], ["Client · Negotiation", "Các điều khoản thanh toán tiêu chuẩn là 50% khi ký và 50% khi nghiệm thu.", "Our standard payment terms are 50% upfront and 50% upon delivery.", "upfront / upon delivery"], ["Client · Negotiation", "Mình cam kết sẽ gửi bản cập nhật tiến độ đều đặn vào chiều thứ Sáu hàng tuần.", "I commit to sending regular progress updates every Friday afternoon.", "commit to sending"], ["Client · Negotiation", "Cảm ơn bạn đã góp ý thẳng thắn — chúng tôi sẽ cải thiện ngay trải nghiệm này.", "Thank you for the candid feedback—we'll address this right away.", "candid feedback"], ["Client · Negotiation", "Hợp đồng sẽ tự động gia hạn hàng năm trừ khi một trong hai bên thông báo trước 30 ngày.", "The contract renews automatically each year unless either party gives 30 days' notice.", "gives 30 days' notice"], ["Client · Negotiation", "Bên bạn đang ưu tiên yếu tố nào hơn: tốc độ triển khai hay tùy biến tính năng?", "Which matters more to your team right now: faster launch speed or deeper customization?", "faster launch speed or deeper customization"], ["Client · Negotiation", "Chúng tôi có thể cung cấp bản dùng thử miễn phí 14 ngày để đội bạn trải nghiệm trước.", "We're happy to set up a 14-day free trial so your team can test it hands-on.", "test it hands-on"], ["Client · Negotiation", "Điều khoản bảo mật thông tin được ghi rõ ở mục 6 của thỏa thuận này.", "Confidentiality obligations are outlined clearly in Section 6 of this agreement.", "Confidentiality obligations"], ["Client · Negotiation", "Mình xin phép ghi nhận yêu cầu thay đổi này và gửi lại báo giá chênh lệch trong ngày mai.", "I'll log this change request and send you the revised quote tomorrow.", "change request / revised quote"], ["Client · Negotiation", "Chúng tôi luôn đặt sự minh bạch về chi phí lên hàng đầu để tránh phát sinh bất ngờ.", "We prioritize transparent pricing so there are no unexpected surprises down the road.", "transparent pricing"], ["Client · Negotiation", "Rất mong được xây dựng mối quan hệ hợp tác lâu dài và bền vững giữa hai công ty.", "We look forward to building a strong, long-term partnership together.", "long-term partnership"], ["Client · Negotiation", "Bất kỳ yêu cầu phát sinh ngoài phạm vi hợp đồng sẽ được thống nhất riêng bằng phụ lục.", "Any out-of-scope requests will be agreed upon separately via an addendum.", "out-of-scope / addendum"], ["Client · Negotiation", "Cảm ơn bạn đã lựa chọn dịch vụ của chúng tôi — đội ngũ hỗ trợ luôn sẵn sàng 24/7.", "Thank you for choosing us—our support team is available around the clock.", "around the clock"], ["Client · Negotiation", "Để đẩy nhanh quá trình ký kết, mình gửi bản điện tử qua DocuSign được không ạ?", "To speed up signing, would it work to send the agreement via DocuSign?", "speed up signing"], ["Client · Negotiation", "Chúng tôi sẽ gửi bảng đánh giá sau dự án để đo lường hiệu quả thực tế cùng bên bạn.", "We'll share a post-launch review to measure actual impact alongside your team.", "post-launch review"], ["Client · Negotiation", "Nếu có điểm nào trong điều khoản chưa rõ, mình sẵn sàng rà soát từng dòng cùng bạn.", "If any clause is unclear, I'm happy to walk through it line by line with you.", "walk through it line by line"], ["Feedback · KPIs", "Quý này bạn đã vượt chỉ tiêu doanh số và hỗ trợ rất tốt cho các bạn mới.", "You exceeded your sales target this quarter and mentored the new hires wonderfully.", "exceeded your sales target"], ["Feedback · KPIs", "Một điểm mình muốn bạn cải thiện thêm là trình bày báo cáo cô đọng hơn.", "One area for growth is making your executive reports more concise.", "area for growth"], ["Feedback · KPIs", "Cảm ơn bạn đã dành thời gian góp ý cụ thể — mình sẽ áp dụng ngay ở dự án tới.", "Thanks for the specific feedback—I'll apply it straight away on the next project.", "apply it straight away"], ["Feedback · KPIs", "Chúng ta nên đặt chỉ tiêu rõ ràng và đo lường được để dễ đánh giá cuối quý.", "We should set clear, measurable KPIs so end-of-quarter reviews stay objective.", "clear, measurable KPIs"], ["Feedback · KPIs", "Mình rất đánh giá cao sự chủ động của bạn khi tự đề xuất giải pháp tiết kiệm thời gian.", "I really appreciate your initiative in proposing a time-saving workflow.", "appreciate your initiative"], ["Feedback · KPIs", "Hãy cùng nhìn lại những gì làm tốt và những gì có thể làm tốt hơn trong chiến dịch vừa rồi.", "Let's reflect on what went well and what we could improve from the last campaign.", "what went well and what we could improve"], ["Feedback · KPIs", "Mục tiêu cá nhân của mình năm nay là nâng cao kỹ năng phân tích dữ liệu và thuyết trình.", "My personal goal this year is to strengthen my data analysis and presentation skills.", "strengthen my ... skills"], ["Feedback · KPIs", "Nếu có phản hồi gì về cách mình điều phối nhóm, bạn cứ chia sẻ thẳng thắn nhé.", "If you have any feedback on how I run the team, I'm always open to hearing it.", "always open to hearing it"], ["Feedback · KPIs", "Sai sót lần này là bài học tốt — quan trọng là mình sửa quy trình để không lặp lại.", "This mistake is a valuable lesson—what matters is tightening our process so it doesn't recur.", "tightening our process"], ["Feedback · KPIs", "Tiến độ của bạn tiến bộ rõ rệt so với giai đoạn đầu quý.", "Your progress has improved noticeably compared to the start of the quarter.", "improved noticeably"], ["Feedback · KPIs", "Mình muốn ưu tiên chất lượng đầu ra hơn là chạy theo số lượng công việc.", "I'd rather prioritize output quality over sheer volume of tasks.", "output quality over sheer volume"], ["Feedback · KPIs", "Có tài nguyên hay khóa đào tạo nào giúp bạn hoàn thành tốt hơn vai trò hiện tại không?", "Are there any tools or training that would help you thrive in your current role?", "help you thrive in"], ["Feedback · KPIs", "Cả nhóm đạt 95% mục tiêu đúng hạn bất chấp lịch triển khai rất gấp.", "The team hit 95% of milestones on time despite an aggressive rollout schedule.", "aggressive rollout schedule"], ["Feedback · KPIs", "Mình đánh giá rất cao khả năng giữ bình tĩnh của bạn dưới áp lực cao.", "I really admire how calm and composed you stay under pressure.", "calm and composed under pressure"], ["Feedback · KPIs", "Để cải thiện tỷ lệ chuyển đổi, chúng ta cần tối ưu lại trang thanh toán.", "To lift conversion rates, we need to streamline the checkout flow.", "lift conversion rates / streamline"], ["Feedback · KPIs", "Mình sẽ tổng hợp toàn bộ nhận xét thành bản kế hoạch hành động cho tháng tới.", "I'll turn this feedback into a clear action plan for next month.", "clear action plan"], ["Feedback · KPIs", "Việc kiểm tra định kỳ hàng tháng giúp chúng ta kịp thời điều chỉnh khi lệch mục tiêu.", "Monthly check-ins help us course-correct quickly whenever we drift off target.", "course-correct quickly"], ["Feedback · KPIs", "Bạn có thể chia sẻ cách bạn quản lý thời gian để xử lý nhiều dự án cùng lúc không?", "Could you share how you manage your time across multiple competing priorities?", "competing priorities"], ["Feedback · KPIs", "Mình rất trân trọng sự đóng góp thầm lặng nhưng vô cùng ổn định của bạn suốt năm qua.", "I genuinely value your quiet, consistent reliability throughout the year.", "consistent reliability"], ["Feedback · KPIs", "Dữ liệu cho thấy chất lượng chăm sóc khách hàng đã tăng điểm hài lòng đáng kể.", "The metrics show a meaningful jump in customer satisfaction scores.", "customer satisfaction scores"], ["Feedback · KPIs", "Mình đề xuất khen thưởng nhóm vì đã giữ vững chất lượng trong mùa cao điểm.", "I recommend recognizing the team for maintaining quality through peak season.", "peak season"], ["Feedback · KPIs", "Góp ý của sếp rất sát thực tế và giúp mình nhìn rõ hơn hướng phát triển tiếp theo.", "Your feedback is spot-on and gives me much clearer direction going forward.", "spot-on / going forward"], ["Feedback · KPIs", "Đầu tháng sau mình sẽ ngồi lại 1-1 để rà soát tiến độ phát triển nghề nghiệp.", "Let's schedule a 1-on-1 early next month to review your career development plan.", "career development plan"], ["Feedback · KPIs", "Mình vẫn đang giữ đúng tiến độ học chứng chỉ chuyên môn theo kế hoạch quý này.", "I'm staying on pace with my certification study plan for this quarter.", "staying on pace with"], ["Feedback · KPIs", "Tập trung vào kết quả thực chất thay vì thời gian ngồi tại bàn làm việc.", "Focus on meaningful outcomes rather than simply hours spent at a desk.", "meaningful outcomes"], ["Remote · Calls", "Bạn đang tắt tiếng đó, bật micro lên giúp mình nhé!", "You're on mute—could you unmute your mic?", "You're on mute"], ["Remote · Calls", "Mình xin phép tắt camera vài phút để đường truyền ổn định hơn.", "I'll turn off my camera briefly to keep my connection stable.", "keep my connection stable"], ["Remote · Calls", "Hình ảnh bên bạn hơi đứng hình, nhưng âm thanh vẫn nghe rõ ạ.", "Your video is freezing a bit, though your audio is coming through clearly.", "audio is coming through clearly"], ["Remote · Calls", "Hôm nay mình làm việc từ xa và vẫn online đầy đủ trên Slack/Teams nhé.", "I'm working remotely today and fully reachable on Slack and Teams.", "fully reachable"], ["Remote · Calls", "Mình sẽ gửi đường link tài liệu trực tiếp vào ô chat cuộc họp ngay bây giờ.", "I'm dropping the document link in the meeting chat right now.", "dropping the link in the chat"], ["Remote · Calls", "Do lệch múi giờ, mình hẹn trao đổi bất đồng bộ qua comment trên tài liệu nhé.", "Given the time-zone difference, let's collaborate asynchronously via doc comments.", "collaborate asynchronously"], ["Remote · Calls", "Hệ thống vừa tự động đăng xuất, cho mình 1 phút để đăng nhập lại nhé.", "The app just logged me out—give me one minute to sign back in.", "sign back in"], ["Remote · Calls", "Mình không có quyền chỉnh sửa file này, bạn cấp quyền editor giúp mình với.", "I don't have edit access to this file—could you grant me editor permissions?", "grant me editor permissions"], ["Remote · Calls", "Bạn ghi lại buổi họp giúp những đồng nghiệp vắng mặt xem lại nhé?", "Could you record the session so absent teammates can catch up later?", "catch up later"], ["Remote · Calls", "Hôm nay mạng công ty hơi chập chờn nên mình chuyển sang dùng hotspot 4G.", "Office Wi-Fi is acting up today, so I switched to my 4G hotspot.", "acting up / hotspot"], ["Remote · Calls", "Đừng quên sao lưu dữ liệu quan trọng lên Drive trước khi cập nhật máy nhé.", "Don't forget to back up critical files to Drive before updating your laptop.", "back up critical files"], ["Remote · Calls", "Nhờ bên IT hỗ trợ cấp lại mật khẩu tài khoản nội bộ giúp mình ạ.", "Could IT help reset the password for my internal account?", "reset the password"], ["Remote · Calls", "Mình sẽ bật trạng thái 'Không làm phiền' trong 2 tiếng để tập trung viết báo cáo.", "I'm setting my status to Do Not Disturb for two hours for deep work.", "Do Not Disturb / deep work"], ["Remote · Calls", "Bạn có thể chia sẻ riêng cửa sổ trình duyệt thay vì cả màn hình được không?", "Could you share just the browser tab instead of your entire screen?", "entire screen"], ["Remote · Calls", "Mình bị rớt mạng đột ngột lúc nãy, giờ mình vào lại rồi đây.", "Sorry, I got kicked off the call briefly—I'm back in now.", "got kicked off the call"], ["Remote · Calls", "Phiên bản phần mềm mới đã sửa lỗi đồng bộ giữa máy tính và điện thoại.", "The latest software update fixed the sync bug between desktop and mobile.", "sync bug"], ["Remote · Calls", "Ghi chú ngắn gọn trên kênh chung để mọi người ở các phòng ban khác đều nắm được.", "Post a brief note in the public channel so cross-functional teams stay aligned.", "cross-functional teams"], ["Remote · Calls", "Mình sẽ rời cuộc họp sớm 5 phút để kịp vào buổi gọi với khách hàng.", "I have to drop off five minutes early for a client call.", "drop off five minutes early"], ["Remote · Calls", "Mọi tài liệu hướng dẫn quy trình mới đều nằm gọn trong thư mục Onboarding.", "All new process guides live neatly in our Onboarding folder.", "Onboarding folder"], ["Remote · Calls", "Kiểm tra âm thanh ổn chưa trước khi chúng ta bắt đầu buổi webinar trực tuyến nhé.", "Let's do a quick sound check before we kick off the live webinar.", "quick sound check"], ["Remote · Calls", "Hôm nay mình đi vắng ngoài giờ, mọi việc khẩn cứ gọi thẳng số điện thoại nhé.", "I'll be offline after hours—call my mobile directly for anything urgent.", "offline after hours"], ["Remote · Calls", "Bạn ghim tin nhắn quan trọng này lên đầu nhóm chat để khỏi bị trôi nhé.", "Please pin this key message to the top of the chat so it doesn't get buried.", "doesn't get buried"], ["Remote · Calls", "Phần mềm tự động tạo phụ đề rất tiện cho các cuộc gọi quốc tế.", "Live captions are super helpful during international team calls.", "Live captions"], ["Remote · Calls", "Mình gửi ảnh chụp màn hình lỗi để bộ phận kỹ thuật dễ kiểm tra hơn.", "I attached a screenshot of the error so Support can troubleshoot faster.", "troubleshoot faster"], ["Remote · Calls", "Làm việc kết hợp (hybrid) giúp mình vừa tập trung sâu vừa giữ kết nối trực tiếp với nhóm.", "A hybrid setup gives me both deep focus time and face-to-face connection with the team.", "hybrid setup / face-to-face"], ["Career · Interviews", "Mình có hơn ba năm kinh nghiệm phân tích tài chính và tối ưu quy trình vận hành.", "I bring over three years of experience in financial analysis and process optimization.", "bring over ... years of experience"], ["Career · Interviews", "Điều khiến mình hứng thú nhất ở vị trí này là cơ hội tạo tác động trực tiếp đến chiến lược.", "What excites me most about this role is the chance to contribute directly to strategy.", "What excites me most"], ["Career · Interviews", "Mình thích học nhanh trong môi trường thay đổi liên tục và giàu tính thử thách.", "I thrive in fast-paced environments that challenge me to learn quickly.", "thrive in fast-paced environments"], ["Career · Interviews", "Trong dự án gần nhất, mình đã giúp đội rút ngắn thời gian tổng hợp báo cáo đi 40%.", "In my most recent project, I helped cut reporting turnaround time by 40%.", "cut turnaround time by 40%"], ["Career · Interviews", "Mình đang tìm kiếm một bước tiến mới nơi có thể phát huy cả tư duy dữ liệu lẫn kỹ năng giao tiếp.", "I'm looking for a next step that blends analytical rigor with client communication.", "analytical rigor"], ["Career · Interviews", "Rất vui được kết nối với bạn trên LinkedIn — mong có dịp trò chuyện sâu hơn về ngành!", "Great connecting with you on LinkedIn—I'd love to exchange insights about the industry!", "exchange insights"], ["Career · Interviews", "Điểm mạnh lớn nhất của mình là khả năng biến dữ liệu phức tạp thành khuyến nghị dễ hiểu.", "My biggest strength is turning complex data into clear, actionable recommendations.", "actionable recommendations"], ["Career · Interviews", "Bạn có thể chia sẻ thêm văn hóa làm việc và cách đội ngũ đánh giá thành công ở đây không?", "Could you share more about the team culture and how success is measured in this role?", "how success is measured"], ["Career · Interviews", "Mình cảm ơn anh/chị rất nhiều vì buổi phỏng vấn cởi mở và nhiều thông tin hôm nay.", "Thank you so much for such an engaging and informative interview today.", "engaging and informative"], ["Career · Interviews", "Một điểm mình vẫn đang trau dồi là kỹ năng nói trước đám đông khi trình bày bằng tiếng Anh.", "One skill I'm actively sharpening is presenting confidently in English to larger groups.", "actively sharpening"], ["Career · Interviews", "Kỳ vọng thu nhập của mình linh hoạt, dựa trên phạm vi trách nhiệm và gói phúc lợi tổng thể.", "My compensation expectations are flexible depending on scope and total rewards.", "compensation expectations"], ["Career · Interviews", "Mình có thể bắt đầu công việc mới sau 30 ngày kể từ khi nhận thư mời làm việc.", "I'm available to start 30 days after receiving a formal offer.", "available to start"], ["Career · Interviews", "Mình luôn ngưỡng mộ cách công ty bạn đầu tư bài bản vào trải nghiệm khách hàng.", "I've long admired how thoughtfully your company invests in customer experience.", "long admired"], ["Career · Interviews", "Khi gặp bất đồng quan điểm trong nhóm, mình luôn lắng nghe trước rồi mới dựa vào dữ liệu để thống nhất.", "When disagreements arise, I listen first and rely on objective data to reach alignment.", "reach alignment"], ["Career · Interviews", "Mình muốn gắn bó lâu dài và từng bước đảm nhận vai trò quản lý dự án quy mô lớn.", "I aim to grow long term and gradually take on larger end-to-end project leadership.", "end-to-end project leadership"], ["Career · Interviews", "Rất mong nhận được phản hồi về các bước tiếp theo trong quy trình tuyển dụng ạ.", "I look forward to hearing about the next steps in the hiring process.", "next steps in the hiring process"], ["Career · Interviews", "Kinh nghiệm làm việc trực tiếp với khách hàng giúp mình hiểu rất rõ nhu cầu thực tế.", "Hands-on client exposure taught me to anticipate practical business needs quickly.", "hands-on client exposure"], ["Career · Interviews", "Mình sẵn sàng gửi thêm thư giới thiệu từ quản lý trực tiếp trước đây nếu bên anh/chị cần.", "I'm happy to share references from my previous manager whenever needed.", "share references"], ["Career · Interviews", "Trong 90 ngày đầu tiên, mình ưu tiên nắm vững quy trình và xây dựng lòng tin với các bên liên quan.", "In my first 90 days, I'll prioritize mastering workflows and building stakeholder trust.", "building stakeholder trust"], ["Career · Interviews", "Mình rất trân trọng cơ hội được học hỏi từ những đồng nghiệp giỏi hơn mình.", "I genuinely value working alongside talented colleagues who push me to grow.", "push me to grow"], ["Career · Interviews", "Mình vừa cập nhật bản CV mới nhất nêu bật các kết quả định lượng nổi bật trong năm qua.", "I just updated my resume to highlight measurable achievements from the past year.", "measurable achievements"], ["Career · Interviews", "Cho mình hỏi quy mô đội ngũ hiện tại và định hướng tuyển dụng trong năm tới ra sao ạ?", "What does the current team size look like, and how do you plan to grow next year?", "plan to grow next year"], ["Career · Interviews", "Cảm ơn bạn đã giới thiệu vị trí này — mình vừa nộp hồ sơ qua cổng tuyển dụng rồi.", "Thanks for referring this role—I just submitted my application through the portal.", "submitted my application"], ["Career · Interviews", "Mình rất mong được giữ liên lạc dù kết quả đợt tuyển này có thế nào đi nữa.", "I'd love to stay in touch regardless of the outcome of this round.", "regardless of the outcome"], ["Career · Interviews", "Chúc đội ngũ công ty tiếp tục gặt hái thật nhiều thành công trong năm mới!", "Wishing you and the team continued success in the year ahead!", "continued success"]];
     const REWRITE_SPEAKING_RESEARCH = [["Speaking · ZIM Part 1", "Hiện tại mình đang sống trong một căn hộ ngay trung tâm Hà Nội — khu này khá sầm uất với đủ cửa hàng, văn phòng và công viên ngay góc phố.", "Currently I live in an apartment in downtown Hanoi—it's quite a bustling area with lots of shops, offices, and a big park just around the corner.", "bustling area / just around the corner (Nguồn: ZIM Academy)"], ["Speaking · ZIM Part 1", "Mình gặp bạn bè khoảng một hai lần mỗi tuần; mình rất muốn gặp thường xuyên hơn nhưng dạo này lịch trình kín mít.", "I meet my friends once or twice a week; I'd love to see them more often, but I have a lot on my plate right now.", "have a lot on my plate (Nguồn: ZIM Academy)"], ["Speaking · ZIM Part 1", "Ước gì mình ngủ đủ 7–8 tiếng mỗi đêm, nhưng vì khối lượng công việc quá nặng nên mình thường chỉ ngủ được khoảng 4 tiếng.", "I wish I could get 7 or 8 hours of sleep a night, but unfortunately I have to deal with a heavy workload and only get about 4 hours.", "heavy workload (Nguồn: ZIM Academy)"], ["Speaking · ZIM Part 1", "Vì giờ làm việc khá linh hoạt nên có hôm mình được ngủ nướng, nhưng cũng có hôm phải dậy thật sớm.", "Since my working hours are quite flexible, there are days I can just sleep in, and other days I have to wake up really early.", "sleep in / flexible hours (Nguồn: ZIM Academy)"], ["Speaking · ZIM Part 1", "Mình luôn ngập đầu trong công việc nên hay thức khuya tới 1–2 giờ sáng để giải quyết hết đầu việc.", "I'm always up to my ears in work, so I often stay up late until 1 or 2 a.m. to finish my tasks.", "up to my ears in work (Nguồn: ZIM Academy)"], ["Speaking · ZIM Part 1", "Bản thân công viên rất đẹp, nhưng nếu có thêm đèn chiếu sáng thì đi chạy bộ buổi tối sẽ đỡ đáng sợ hơn.", "The park itself is really nice, though it would be better if there were more lights to make it slightly brighter for jogging at night.", "slightly brighter (Nguồn: ZIM Academy)"], ["Speaking · ZIM Part 1", "Mình uống từ 2 đến 3 lít nước mỗi ngày tùy vào thời tiết nóng hay lượng vận động hôm đó.", "I drink between 2 and 3 litres of water a day, depending on how hot it is or how much exercise I've done.", "depending on (Nguồn: ZIM Academy)"], ["Speaking · ZIM Part 1", "Mình nghĩ đa số người Việt muốn ở nhà nghỉ ngơi và nạp lại năng lượng sau lịch học và làm việc bận rộn.", "I think most Vietnamese people prefer staying home to relax and recover from their busy schedules at work and school.", "recover from busy schedules (Nguồn: ZIM Academy)"], ["Speaking · ZIM Part 2", "Lý do lớn nhất mình muốn sống ở Tokyo là sự giao thoa hài hòa giữa giá trị hiện đại và truyền thống.", "The most important reason I wish to settle down in Tokyo is the coexistence of modern and traditional values.", "coexistence of modern and traditional values (Nguồn: ZIM Academy)"], ["Speaking · ZIM Part 2", "Tôi thực sự ngưỡng mộ chị ấy vì chị luôn là tấm gương tốt truyền cảm hứng để tôi theo đuổi ước mơ.", "I really admire her as she always sets a good example and inspires me to pursue my ambitions.", "sets a good example / pursue ambitions (Nguồn: ZIM Academy)"], ["Speaking · Datio Part 1", "Hiện tại mình sống cùng ba mẹ và em gái ở TP.HCM; ban ngày ai cũng bận nhưng buổi tối cả nhà thường ăn tối cùng nhau.", "Right now, I live with my parents and younger sister in Ho Chi Minh City; we're all pretty busy during the day, yet we usually have dinner together in the evening.", "pretty busy / have dinner together (Nguồn: Datio English)"], ["Speaking · Datio Part 1", "Căn hộ của mình tuy không quá rộng nhưng rất hiện đại và tiện lợi, gần siêu thị lẫn quán cà phê nên tiết kiệm nhiều thời gian đi lại.", "My apartment isn't very spacious, but it's modern and convenient, with supermarkets and cafés nearby that save me a lot of commuting time.", "spacious / commuting time (Nguồn: Datio English)"], ["Speaking · Datio Part 1", "Góc mình thích nhất trong nhà chắc chắn là phòng ngủ — nơi mình trang trí kệ sách và cây xanh nhỏ nên rất ấm cúng và yên bình.", "My favorite part of the house is definitely my bedroom, decorated with bookshelves and small plants so it feels really cozy and peaceful.", "decorated with / cozy and peaceful (Nguồn: Datio English)"], ["Speaking · Datio Part 1", "Trước đây mình sống ở khu yên tĩnh hơn và ít xe cộ; giờ sống ở thành phố lớn nhịp sống nhanh hơn nhưng cũng có nhiều cơ hội học tập và làm việc hơn.", "In the past I lived in a quieter area with less traffic; now in a bustling city, life feels faster and sometimes stressful, yet there are far more opportunities.", "quieter area / far more opportunities (Nguồn: Datio English)"], ["Speaking · Datio Part 1", "Trong tương lai mình rất muốn ở một căn hộ hiện đại có cửa sổ lớn đón ánh sáng tự nhiên trong một khu dân cư yên tĩnh.", "In the future, I'd love to live in a modern apartment with large windows and lots of natural light in a quiet neighborhood.", "natural light / quiet neighborhood (Nguồn: Datio English)"], ["Speaking · Datio Part 1", "Gia đình mình dành phần lớn thời gian ở phòng khách vì đó là không gian sum họp chính để xem TV, trò chuyện và ăn vặt cùng nhau.", "My family spends most of our time in the living room since it's the main gathering space where we watch TV, chat about our day, and snack together.", "main gathering space (Nguồn: Datio English)"], ["Speaking · ZIM Part 2", "Dù chỗ ở hiện tại hoàn toàn ổn, mình vẫn mơ một lần được sống trong biệt thự có hồ bơi và khu vườn riêng.", "Although my current accommodation is perfectly fine, I would love to experience living in a villa with a swimming pool and a garden of my own.", "accommodation / of my own (Nguồn: ZIM Academy)"], ["Speaking · ZIM Part 2", "Vì nhà mình cách trường khá xa, mất khoảng 30 phút di chuyển nên mình chọn xe buýt làm phương tiện hằng ngày.", "Since my house is quite far from school—taking around 30 minutes to get there—I choose the bus as my daily means of transport.", "daily means of transport (Nguồn: ZIM Academy)"]];
 
