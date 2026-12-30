@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   window.__BF_DATA__ = window.__BF_DATA__ || {};
-  const ASSET_VER = '117';
+  const ASSET_VER = '139';
 
   const DATA_FILES = [
   "grammar-bank.json",
@@ -29,7 +29,9 @@
   "13-grammar-bridge.js",
   "14-word-portal-and-timers.js",
   "15-audio-library.js",
-  "16-pdf-and-ielts-ui.js"
+  "16-pdf-and-ielts-ui.js",
+  "17-speaking-studio.js",
+  "18-voice-listen-rewrite.js"
 ];
 
   const overlay = document.getElementById('bf-boot-overlay');
