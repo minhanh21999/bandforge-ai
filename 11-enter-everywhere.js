@@ -23,13 +23,14 @@
       const isTextArea = tag === 'TEXTAREA';
       const isTextInput = tag === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes((ae.type || '').toLowerCase());
 
-      // 1. Vocab & SRS Modal: activeVocabKeyHandler handles flashcards; handle Confused Pairs Drill (#cpNextBtn/#cpCloseBtn) here
+      // 1. Vocab & SRS Modal: activeVocabKeyHandler handles flashcards; handle Confused Pairs Drill & post-answer cooldown here
       const vocabModal = document.getElementById('vocabModal');
       if (vocabModal && !vocabModal.classList.contains('hidden')) {
         const cpNext = document.getElementById('cpNextBtn') || document.getElementById('cpCloseBtn');
         if (isVisible(cpNext) && !isTextArea) {
           e.preventDefault();
           e.stopPropagation();
+          if (window.__bfQuizEnterUnlockAt && Date.now() < window.__bfQuizEnterUnlockAt) return;
           blurButtonIfFocused();
           cpNext.click();
         }
@@ -40,13 +41,14 @@
       const bioModal = document.getElementById('biometricModal');
       if (bioModal && !bioModal.classList.contains('hidden')) return;
 
-      // 3. Grammar Quiz Modal: Enter advances cleanly even if an option/hint/audio button has focus
+      // 3. Grammar Quiz Modal: Enter advances cleanly AFTER post-answer review cooldown
       const gramModal = document.getElementById('grammarModal');
       if (gramModal && !gramModal.classList.contains('hidden')) {
         const qzNext = document.getElementById('qzNextBtn');
         if (isVisible(qzNext) && !isTextArea) {
           e.preventDefault();
           e.stopPropagation();
+          if (window.__bfQuizEnterUnlockAt && Date.now() < window.__bfQuizEnterUnlockAt) return;
           blurButtonIfFocused();
           qzNext.click();
         }

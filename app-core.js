@@ -6214,6 +6214,34 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
       if (low.endsWith('s') && !low.endsWith('ss') && !low.endsWith('us') && !low.endsWith('is') && /plural|noun|present|agreement|tense|verb/.test(lTitle)) {
         return low.slice(0, -1);
       }
+      // 8. Different-POS / word-family cues (v140): adverbs -> adjective, nouns/adjs -> root verb/noun (never equals answer)
+      const posCueMap = {
+        'carefully': 'careful', 'steadily': 'steady', 'quickly': 'quick', 'slowly': 'slow', 'clearly': 'clear',
+        'easily': 'easy', 'heavily': 'heavy', 'rapidly': 'rapid', 'strongly': 'strong', 'significantly': 'significant',
+        'dramatically': 'dramatic', 'effectively': 'effective', 'efficiently': 'efficient', 'frequently': 'frequent',
+        'gradually': 'gradual', 'largely': 'large', 'nearly': 'near', 'properly': 'proper', 'recently': 'recent',
+        'safely': 'safe', 'severely': 'severe', 'sharply': 'sharp', 'slightly': 'slight', 'strictly': 'strict',
+        'suddenly': 'sudden', 'thoroughly': 'thorough', 'widely': 'wide', 'well': 'good', 'fluently': 'fluent',
+        'accurately': 'accurate', 'reliably': 'reliable', 'quietly': 'quiet', 'calmly': 'calm', 'politely': 'polite',
+        'accommodation': 'accommodate', 'application': 'apply', 'decision': 'decide', 'development': 'develop',
+        'education': 'educate', 'employment': 'employ', 'environment': 'environmental', 'equipment': 'equip',
+        'growth': 'grow', 'improvement': 'improve', 'information': 'inform', 'investment': 'invest',
+        'knowledge': 'know', 'management': 'manage', 'movement': 'move', 'performance': 'perform',
+        'pollution': 'pollute', 'production': 'produce', 'protection': 'protect', 'reduction': 'reduce',
+        'requirement': 'require', 'safety': 'safe', 'solution': 'solve', 'strength': 'strong', 'success': 'succeed',
+        'affordable': 'afford', 'beneficial': 'benefit', 'comfortable': 'comfort', 'competitive': 'compete',
+        'dangerous': 'danger', 'dependent': 'depend', 'different': 'differ', 'effective': 'effect',
+        'harmful': 'harm', 'helpful': 'help', 'important': 'importance', 'industrial': 'industry',
+        'natural': 'nature', 'necessary': 'necessity', 'powerful': 'power', 'productive': 'produce',
+        'reliable': 'rely', 'responsible': 'responsibility', 'successful': 'succeed', 'sustainable': 'sustain',
+        'useful': 'use', 'valuable': 'value'
+      };
+      if (posCueMap[low] && posCueMap[low] !== low) return posCueMap[low];
+      if (low.endsWith('ily') && low.length > 5) return low.slice(0, -3) + 'y';
+      if (low.endsWith('ally') && low.length > 6) return low.slice(0, -4) + 'al';
+      if (low.endsWith('ly') && low.length > 5 && !['early', 'daily', 'only', 'family', 'supply', 'apply', 'reply', 'rely', 'ugly', 'friendly', 'likely', 'costly', 'elderly', 'lively', 'lonely', 'lovely', 'silly'].includes(low)) {
+        return low.slice(0, -2);
+      }
       return '';
     }
 
@@ -6358,70 +6386,90 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
       };
 
       if (rawTierItems.length > 0) {
+        const normStemKey = (it) => {
+          if (!it) return '';
+          let s = String(it.q || '');
+          const ans = String(it.a || '').trim();
+          if (s.includes('___') && ans) s = s.replace(/_{2,}/g, ans);
+          return s.replace(/\([^)]*\)/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        };
+        const otherTierItems = ['Dễ', 'Vừa', 'Khó']
+          .filter((tk) => tk !== tierKey)
+          .flatMap((tk) => (tieredLesson && Array.isArray(tieredLesson[tk])) ? tieredLesson[tk] : []);
+
         const rawMcqs = stratifyDiversePool(rawTierItems.filter((x) => x.t === 'mcq'));
         const rawVi2ens = stratifyDiversePool(rawTierItems.filter((x) => x.t === 'vi2en'));
         const rawClozes = stratifyDiversePool(rawTierItems.filter((x) => x.t === 'cloze'));
+        const extraMcqs = shuffleCopy(otherTierItems.filter((x) => x.t === 'mcq'));
+        const extraVi2ens = shuffleCopy(otherTierItems.filter((x) => x.t === 'vi2en'));
+        const extraClozes = shuffleCopy(otherTierItems.filter((x) => x.t === 'cloze'));
+
+        const usedStems = new Set();
+        const takeUnique = (list, maxN, transformFn) => {
+          const out = [];
+          for (const src of list) {
+            if (out.length >= maxN) break;
+            const k = normStemKey(src);
+            if (!k || usedStems.has(k)) continue;
+            const item = transformFn ? transformFn(src) : src;
+            if (!item) continue;
+            usedStems.add(k);
+            out.push(item);
+          }
+          return out;
+        };
+        const buildUniqueDoubles = (primaryList, fallbackList, maxN) => {
+          const out = [];
+          const avail = primaryList.concat(fallbackList).filter((x) => {
+            const k = normStemKey(x);
+            return k && !usedStems.has(k);
+          });
+          const seenLocal = new Set();
+          const uniqAvail = [];
+          for (const x of avail) {
+            const k = normStemKey(x);
+            if (!seenLocal.has(k)) { seenLocal.add(k); uniqAvail.push(x); }
+          }
+          for (let i = 0; i + 1 < uniqAvail.length && out.length < maxN; i += 2) {
+            const a = uniqAvail[i], b = uniqAvail[i + 1];
+            const d = buildDoubleBlankItem(a, b);
+            if (d) {
+              usedStems.add(normStemKey(a));
+              usedStems.add(normStemKey(b));
+              out.push(d);
+            }
+          }
+          return out;
+        };
 
         let chosen = [];
 
         if (tierKey === 'Dễ') {
-          // DỄ (10 câu): ONLY 'mcq' (Chọn đáp án đúng) + 'correct_sentence' (Chọn câu đúng), interleaved — ZERO cloze!
-          const mcqCount = Math.ceil(resolvedCount / 2); // 5
-          const csCount = resolvedCount - mcqCount;      // 5
-          const mcqPool = rawMcqs.slice(0, mcqCount);
-          const csSource = rawVi2ens.concat(rawMcqs.slice(mcqCount));
-          const csPool = [];
-          for (const src of csSource) {
-            const conv = toCorrectSentenceItem(src);
-            if (conv) csPool.push(conv);
-            if (csPool.length >= csCount) break;
-          }
-          chosen = interleaveBuckets([mcqPool, csPool], resolvedCount);
+          // DỄ (10 câu): ONLY 'mcq' + 'correct_sentence', zero duplicates across formats, ZERO cloze!
+          const mcqCount = Math.ceil(resolvedCount / 2);
+          const csCount = resolvedCount - mcqCount;
+          const mcqPool = takeUnique(rawMcqs.concat(extraMcqs), mcqCount);
+          const csPool = takeUnique(rawVi2ens.concat(rawMcqs, extraVi2ens, extraMcqs), csCount, toCorrectSentenceItem);
+          chosen = shuffleCopy(interleaveBuckets([mcqPool, csPool], resolvedCount));
         } else if (tierKey === 'Vừa') {
-          // VỪA (20 câu): Interleaved across mcq (6), correct_sentence (5), mcq_double (3), cloze (6)
-          const mcqPool = rawMcqs.slice(0, 6);
-          const csPool = [];
-          for (const src of rawVi2ens.concat(rawMcqs.slice(6))) {
-            const conv = toCorrectSentenceItem(src);
-            if (conv) csPool.push(conv);
-            if (csPool.length >= 5) break;
-          }
-          const dblPool = [];
-          const pairSrc = shuffleCopy(rawMcqs);
-          for (let i = 0; i + 1 < pairSrc.length && dblPool.length < 3; i += 2) {
-            const d = buildDoubleBlankItem(pairSrc[i], pairSrc[i + 1]);
-            if (d) dblPool.push(d);
-          }
-          const clozePool = rawClozes.slice(0, Math.max(6, resolvedCount - mcqPool.length - csPool.length - dblPool.length));
-          chosen = interleaveBuckets([mcqPool, csPool, clozePool, dblPool], resolvedCount);
+          // VỪA (20 câu): Strictly unique stems across mcq (6), correct_sentence (5), mcq_double (3), cloze (6)
+          const mcqPool = takeUnique(rawMcqs.concat(extraMcqs), 6);
+          const csPool = takeUnique(rawVi2ens.concat(rawMcqs, extraVi2ens, extraMcqs), 5, toCorrectSentenceItem);
+          const dblPool = buildUniqueDoubles(rawMcqs, extraMcqs, 3);
+          const needCloze = Math.max(6, resolvedCount - mcqPool.length - csPool.length - dblPool.length);
+          const clozePool = takeUnique(rawClozes.concat(extraClozes), needCloze);
+          chosen = shuffleCopy(interleaveBuckets([mcqPool, csPool, clozePool, dblPool], resolvedCount));
         } else {
-          // KHÓ (30 câu): Strictly interleaved across ALL 4 formats:
-          // cloze (10) + correct_sentence (7) + mcq (7) + mcq_double (6) = 30
-          const clozePool = rawClozes.slice(0, 10);
-          const mcqPool = rawMcqs.slice(0, 7);
-          const csPool = [];
-          for (const src of rawVi2ens.concat(rawMcqs.slice(7))) {
-            const conv = toCorrectSentenceItem(src);
-            if (conv) csPool.push(conv);
-            if (csPool.length >= 7) break;
-          }
-          // Build 6 authentic double-blank MCQ items from paired single-blank MCQs (reusing distinct pairs if needed)
-          const dblPool = [];
-          const pairSrc = rawMcqs.length >= 2 ? shuffleCopy(rawMcqs) : [];
-          for (let i = 0; i < pairSrc.length && dblPool.length < 6; i++) {
-            const a = pairSrc[i];
-            const b = pairSrc[(i + 1) % pairSrc.length];
-            if (a !== b) {
-              const d = buildDoubleBlankItem(a, b);
-              if (d) dblPool.push(d);
-            }
-          }
-          // Top up with remaining clozes if any bucket came up short
+          // KHÓ (30 câu): Strictly unique stems across cloze (10), correct_sentence (7), mcq (7), mcq_double (6)
+          const clozePool = takeUnique(rawClozes.concat(extraClozes), 10);
+          const mcqPool = takeUnique(rawMcqs.concat(extraMcqs), 7);
+          const csPool = takeUnique(rawVi2ens.concat(rawMcqs, extraVi2ens, extraMcqs), 7, toCorrectSentenceItem);
+          const dblPool = buildUniqueDoubles(rawMcqs, extraMcqs, 6);
           const used = clozePool.length + mcqPool.length + csPool.length + dblPool.length;
           if (used < resolvedCount) {
-            clozePool.push(...rawClozes.slice(10, 10 + (resolvedCount - used)));
+            clozePool.push(...takeUnique(rawClozes.concat(extraClozes), resolvedCount - used));
           }
-          chosen = interleaveBuckets([clozePool, csPool, mcqPool, dblPool], resolvedCount);
+          chosen = shuffleCopy(interleaveBuckets([clozePool, csPool, mcqPool, dblPool], resolvedCount));
         }
 
         return chosen.map((item, idx) => {
@@ -7105,20 +7153,28 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
                   </div>
                   <p class="text-sm text-slate-100 leading-relaxed">${escapeHtml(flippedToVi ? qObj.expVi : qObj.expEn)}</p>
                 </div>
+                ${hardFailed ? `
+                  <div class="rounded-xl bg-rose-950/55 border border-rose-500/45 px-4 py-2.5 text-xs text-rose-100 leading-relaxed">
+                    <strong class="text-rose-300">⚠️ Chế độ ôn chắc kiến thức:</strong> Bạn vừa trả lời sai 1 câu. Hãy xem kỹ giải thích ở trên rồi quay lại màn hình <strong>Lý thuyết</strong> để ôn lại bài trước khi thử lại nhé!
+                  </div>
+                ` : ''}
                 <div class="flex flex-wrap items-center justify-end gap-2.5">
-                  ${hardFailed ? `<button type="button" id="qzQuickTheoryBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold">📖 Ôn lại Lý thuyết</button>` : ''}
-                  <button type="button" id="qzNextBtn" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:brightness-110 text-white text-sm font-bold shadow-lg">
-                    ${qIdx < quizList.length - 1 ? 'Câu tiếp theo (Enter) →' : 'Xem bảng tổng hợp kết quả →'}
+                  <button type="button" id="qzNextBtn" class="px-6 py-2.5 rounded-xl ${hardFailed ? 'bg-gradient-to-r from-amber-500 to-rose-600' : 'bg-gradient-to-r from-indigo-600 to-emerald-600'} hover:brightness-110 text-white text-sm font-bold shadow-lg">
+                    ${hardFailed ? '📖 Quay lại Lý thuyết để ôn bài (Enter)' : (qIdx < quizList.length - 1 ? 'Câu tiếp theo (Enter) →' : 'Xem bảng tổng hợp kết quả →')}
                   </button>
                 </div>
               `;
+              window.__bfQuizEnterUnlockAt = Date.now() + 300;
               document.getElementById('qzRepeatAudioBtn')?.addEventListener('click', () => speakText(spokenSentence));
-              document.getElementById('qzQuickTheoryBtn')?.addEventListener('click', () => renderTheory());
               document.getElementById('qzFlipLangBtn').addEventListener('click', () => {
                 flippedToVi = !flippedToVi;
                 renderFlipCard();
               });
               document.getElementById('qzNextBtn').addEventListener('click', () => {
+                if (hardFailed) {
+                  renderTheory();
+                  return;
+                }
                 if (qIdx < quizList.length - 1) {
                   qIdx++;
                   renderQuestion();
@@ -7266,6 +7322,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
             } else if (k === 'enter') {
               ev.preventDefault();
               ev.stopPropagation();
+              if (window.__bfQuizEnterUnlockAt && Date.now() < window.__bfQuizEnterUnlockAt) return;
               document.getElementById('qzNextBtn')?.click();
             }
           };
@@ -7400,55 +7457,55 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
       renderOverview();
     }
 
-    // Grammar Placement Test (unlocks entire active level)
+    // Grammar Placement Test v140 (30 random mixed-format questions across active level, pass > 80% = >= 25/30)
     document.getElementById('startGrammarPlacementBtn').addEventListener('click', () => {
+      cleanupGrammarQuizHooks();
       const curLevel = GRAMMAR_CURRICULUM.find((g) => g.level === activeGrammarLevel) || GRAMMAR_CURRICULUM[0];
-      const pool = curLevel.lessons.slice(0, 4).map((l) => ({ ...l.quiz[0], title: l.title }));
+      const shuf = (a) => { const c = a.slice(); for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; } return c; };
+      const normK = (q) => String(q.q || '').replace(/_{2,}/g, String(q.ans || '')).replace(/\([^)]*\)/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const allCand = [];
+      shuf(curLevel.lessons).forEach((ls) => {
+        ['Dễ', 'Vừa', 'Khó'].forEach((tk) => {
+          buildGrammarMuscleMemoryQuiz(curLevel, ls, tk).forEach((item) => {
+            allCand.push({ ...item, lessonTitle: ls.title });
+          });
+        });
+      });
+      const seen = new Set();
+      const pool = [];
+      for (const item of shuf(allCand)) {
+        if (pool.length >= 30) break;
+        const k = normK(item);
+        if (!k || seen.has(k)) continue;
+        seen.add(k);
+        pool.push(item);
+      }
+      const totalQ = pool.length;
+      const minPass = Math.floor(totalQ * 0.8) + 1; // Strictly > 80% (25/30)
+
       document.getElementById('gmCodeBadge').textContent = curLevel.level;
-      document.getElementById('gmMetaLabel').textContent = `Bài thi vượt cấp · ${curLevel.label}`;
-      document.getElementById('gmTitle').textContent = `Kiểm tra kiến thức ${curLevel.level}`;
+      document.getElementById('gmMetaLabel').textContent = `Thi vượt cấp · ${curLevel.label} (${totalQ} câu)`;
+      document.getElementById('gmTitle').textContent = `Bài test vượt cấp ${curLevel.level}`;
       document.getElementById('grammarModal').classList.remove('hidden');
 
       const body = document.getElementById('grammarModalBody');
-      body.innerHTML = `
-        <p class="text-xs text-slate-300">Hoàn thành đúng từ <strong>${Math.ceil(pool.length * 0.75)}/${pool.length}</strong> câu để mở khóa toàn bộ các bài trong chặng ${curLevel.level} và mở chặng kế tiếp.</p>
-        <div class="space-y-3">
-          ${pool.map((qItem, qi) => `
-            <div class="rounded-2xl bg-[#0b1120] border border-slate-800 p-4 space-y-2">
-              <div class="text-[11px] font-bold text-indigo-300">${escapeHtml(qItem.title)}</div>
-              <div class="text-sm font-semibold text-white">${qi + 1}. ${escapeHtml(qItem.q)}</div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                ${qItem.opts.map((opt) => `
-                  <label class="flex items-center gap-2 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-slate-200 cursor-pointer">
-                    <input type="radio" name="gpq-${qi}" value="${escapeHtml(opt)}" class="accent-indigo-500" />
-                    <span>${escapeHtml(opt)}</span>
-                  </label>
-                `).join('')}
-              </div>
-            </div>
-          `).join('')}
-        </div>
-        <button type="button" id="submitGrammarPlacementBtn" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold">Chấm bài vượt cấp</button>
-      `;
-      document.getElementById('submitGrammarPlacementBtn').addEventListener('click', () => {
-        let correct = 0;
-        let unanswered = 0;
-        pool.forEach((qItem, qi) => {
-          const chosen = body.querySelector(`input[name="gpq-${qi}"]:checked`)?.value || '';
-          if (!chosen) unanswered++;
-          if (chosen === qItem.ans) correct++;
-        });
-        if (unanswered > 0) {
-          showToast(`Bạn còn ${unanswered}/${pool.length} câu chưa chọn đáp án. Hãy hoàn thành đủ trước khi nộp!`);
-          return;
-        }
-        const passed = correct >= Math.ceil(pool.length * 0.75);
+      let qIdx = 0, correctCount = 0;
+      const history = [];
+
+      function normCloze(s) {
+        return String(s || '').trim().toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').replace(/[.?!,;:]+$/g, '');
+      }
+
+      function renderPlacementFinal() {
+        cleanupGrammarQuizHooks();
+        const pct = Math.round((correctCount / Math.max(1, totalQ)) * 100);
+        const passed = correctCount >= minPass;
+        let newlyUnlocked = 0;
         if (passed) {
-          let newlyUnlocked = 0;
           curLevel.lessons.forEach((l) => {
             const k = getGrammarKey(curLevel.level, l.code);
             if (!state.grammarProgress[k]) {
-              state.grammarProgress[k] = { stars: 2, lastScore: 100, lastCorrect: '3/3', bestScore: 100, completions: 1, lastTier: 'Vượt cấp' };
+              state.grammarProgress[k] = { stars: 2, lastScore: pct, lastCorrect: `${correctCount}/${totalQ}`, bestScore: pct, completions: 1, lastTier: 'Vượt cấp' };
               newlyUnlocked++;
             }
           });
@@ -7456,14 +7513,177 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           saveState();
           renderGrammarView();
           renderHomeStats();
-          document.getElementById('grammarModal').classList.add('hidden');
-          showToast(newlyUnlocked > 0
-            ? `Chúc mừng! Bạn đạt ${correct}/${pool.length} và đã vượt cấp ${curLevel.level} (+300 XP)!`
-            : `Chúc mừng! Bạn đạt ${correct}/${pool.length} (Cấp ${curLevel.level} đã hoàn thành trước đó).`);
-        } else {
-          showToast(`Bạn đạt ${correct}/${pool.length}. Cần đúng ít nhất ${Math.ceil(pool.length * 0.75)} câu để vượt cấp.`);
         }
-      });
+        const wrongList = history.filter((h) => !h.isCorrect);
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div class="rounded-2xl p-6 border ${passed ? 'bg-emerald-950/40 border-emerald-500/45' : 'bg-rose-950/35 border-rose-500/45'} text-center space-y-2">
+              <div class="text-3xl font-extrabold ${passed ? 'text-emerald-300' : 'text-rose-300'}">${correctCount}/${totalQ} (${pct}%)</div>
+              <div class="text-base font-bold text-white">${passed ? `🎉 Chúc mừng! Bạn đã vượt cấp ${curLevel.level}${newlyUnlocked > 0 ? ' (+300 XP)' : ''}!` : `Chưa đạt yêu cầu vượt cấp (cần trên 80%, tối thiểu ${minPass}/${totalQ} câu).`}</div>
+              <p class="text-xs text-slate-300">${passed ? `Toàn bộ các bài trong chặng ${curLevel.level} đã được mở khóa.` : 'Hãy xem lại các câu sai bên dưới rồi thử lại hoặc ôn từng bài trong chặng nhé.'}</p>
+            </div>
+            ${wrongList.length ? `
+              <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+                <div class="text-xs font-bold uppercase tracking-wider text-rose-300">Tổng hợp ${wrongList.length} câu làm sai:</div>
+                ${wrongList.map((w) => `
+                  <div class="rounded-xl bg-[#0b1120] border border-slate-800 p-3 text-xs space-y-1">
+                    <div class="text-slate-400 font-semibold">Câu ${w.qNum} · ${escapeHtml(w.qObj.lessonTitle || '')}</div>
+                    <div class="text-white font-semibold">${escapeHtml(w.qObj.q)}</div>
+                    <div class="text-rose-300">Bạn chọn: ${escapeHtml(w.chosenVal || '(trống)')}</div>
+                    <div class="text-emerald-300 font-bold">Đáp án chuẩn: ${escapeHtml(w.qObj.ans)}</div>
+                    <div class="text-slate-300">${escapeHtml(w.qObj.expVi || w.qObj.expEn || '')}</div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+            <div class="flex flex-wrap justify-end gap-2.5">
+              <button type="button" id="gpRetryBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">↻ Thi lại 30 câu mới</button>
+              <button type="button" id="gpDoneBtn" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Đóng</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('gpRetryBtn')?.addEventListener('click', () => document.getElementById('startGrammarPlacementBtn').click());
+        document.getElementById('gpDoneBtn')?.addEventListener('click', () => document.getElementById('grammarModal').classList.add('hidden'));
+      }
+
+      function renderPlacementQ() {
+        cleanupGrammarQuizHooks();
+        const qObj = pool[qIdx];
+        const isCloze = qObj.qType === 'cloze';
+        const isDouble = qObj.qType === 'mcq_double';
+        const isCS = qObj.qType === 'correct_sentence';
+        let answered = false;
+        const letters = ['A', 'B', 'C', 'D'];
+        const pctBar = Math.round((qIdx / totalQ) * 100);
+        const typeLabel = isCloze ? '✍️ Điền vào chỗ trống' : isDouble ? '📝 Trắc nghiệm 2 chỗ trống' : isCS ? '✅ Chọn câu đúng ngữ pháp' : '📝 Trắc nghiệm ngữ pháp';
+        const stemHtml = isCloze
+          ? escapeHtml(qObj.q).replace(/_{2,}/g, `<span class="inline-block min-w-[72px] border-b-2 border-amber-400 mx-1"></span>`) + (qObj.wordCue && !/\([^)]+\)/.test(qObj.q) ? ` <span class="text-rose-300 italic font-bold">(${escapeHtml(qObj.wordCue)})</span>` : '')
+          : escapeHtml(qObj.q);
+
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <button type="button" id="gpExitBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200">✕ Thoát</button>
+              <div class="flex-1 max-w-md space-y-1">
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-300">
+                  <span>Vượt cấp ${curLevel.level} · Đạt > 80% (${minPass}/${totalQ})</span>
+                  <span>Câu ${qIdx + 1} / ${totalQ}</span>
+                </div>
+                <div class="h-2 rounded-full bg-slate-800 overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all" style="width:${pctBar}%"></div>
+                </div>
+              </div>
+              <div class="text-xs font-bold text-emerald-300 shrink-0">✓ ${correctCount}/${qIdx}</div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-[11px] font-bold text-indigo-200">${typeLabel}</span>
+              <span class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-[11px] font-semibold text-slate-300">${escapeHtml(qObj.lessonTitle || '')}</span>
+            </div>
+
+            <div class="rounded-2xl bg-[#0e172b] border border-slate-800 p-5 text-base sm:text-lg font-extrabold text-white leading-relaxed">${stemHtml}</div>
+
+            ${isCloze ? `
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <input id="gpClozeInput" type="text" autocomplete="off" spellcheck="false" placeholder="Nhập đáp án rồi nhấn Enter..." class="flex-1 rounded-2xl bg-[#0b1120] border-2 border-slate-700 focus:border-amber-400 px-4 py-3.5 text-base font-bold text-white outline-none" />
+                <button type="button" id="gpClozeSubmitBtn" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-emerald-600 text-slate-950 text-sm font-extrabold shrink-0">✓ Kiểm tra (Enter)</button>
+              </div>
+            ` : `
+              <div class="grid grid-cols-1 ${isCS ? '' : 'sm:grid-cols-2'} gap-3">
+                ${qObj.opts.map((opt, oi) => `
+                  <button type="button" data-gp-opt="${oi}" class="rounded-2xl bg-[#0e172b] hover:bg-[#152340] border border-slate-700 hover:border-indigo-400 p-4 flex items-center gap-3.5 text-left transition">
+                    <span class="w-8 h-8 rounded-xl bg-slate-800 text-indigo-300 font-extrabold text-sm flex items-center justify-center shrink-0">${letters[oi]}</span>
+                    <span class="text-sm sm:text-base font-bold text-white">${escapeHtml(opt)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            `}
+            <div id="gpReviewBox" class="hidden space-y-3"></div>
+          </div>
+        `;
+
+        function showReview(isCorrect, chosenVal) {
+          if (isCorrect) correctCount++;
+          history.push({ qObj, isCorrect, chosenVal, qNum: qIdx + 1 });
+          window.__bfQuizEnterUnlockAt = Date.now() + 300;
+          const rb = document.getElementById('gpReviewBox');
+          rb.classList.remove('hidden');
+          rb.innerHTML = `
+            <div class="rounded-2xl p-4 border ${isCorrect ? 'bg-emerald-950/35 border-emerald-500/45' : 'bg-rose-950/35 border-rose-500/45'} space-y-1.5">
+              <div class="text-sm font-extrabold ${isCorrect ? 'text-emerald-300' : 'text-rose-300'}">
+                ${isCorrect ? '✓ Chính xác!' : `✕ Chưa đúng! Đáp án chuẩn: "${escapeHtml(qObj.ans)}"`}
+              </div>
+              <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${escapeHtml(qObj.expVi || qObj.expEn || '')}</p>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" id="qzNextBtn" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:brightness-110 text-white text-sm font-bold shadow-lg">
+                ${qIdx < totalQ - 1 ? 'Câu tiếp theo (Enter) →' : 'Xem kết quả vượt cấp →'}
+              </button>
+            </div>
+          `;
+          document.getElementById('qzNextBtn').addEventListener('click', () => {
+            if (qIdx < totalQ - 1) { qIdx++; renderPlacementQ(); }
+            else renderPlacementFinal();
+          });
+        }
+
+        function answerOpt(oi) {
+          if (answered) return;
+          answered = true;
+          const chosen = qObj.opts[oi];
+          const ok = chosen === qObj.ans;
+          body.querySelectorAll('[data-gp-opt]').forEach((b) => {
+            const bi = Number(b.dataset.gpOpt);
+            b.disabled = true;
+            if (qObj.opts[bi] === qObj.ans) b.className = 'rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 p-4 flex items-center gap-3.5 text-left';
+            else if (bi === oi && !ok) b.className = 'rounded-2xl bg-rose-500/20 border-2 border-rose-400 p-4 flex items-center gap-3.5 text-left';
+            else b.className = 'rounded-2xl bg-[#0b1120] border border-slate-800 p-4 flex items-center gap-3.5 text-left opacity-50';
+          });
+          showReview(ok, chosen);
+        }
+
+        function answerCloze() {
+          if (answered) return;
+          const inp = document.getElementById('gpClozeInput');
+          const raw = (inp?.value || '').trim();
+          if (!raw) { inp?.focus(); return; }
+          answered = true;
+          const acc = (qObj.accept || [qObj.ans]).map(normCloze);
+          const ok = acc.includes(normCloze(raw));
+          if (inp) { inp.disabled = true; inp.classList.add(ok ? 'border-emerald-400' : 'border-rose-400'); }
+          const sb = document.getElementById('gpClozeSubmitBtn');
+          if (sb) sb.disabled = true;
+          showReview(ok, raw);
+        }
+
+        document.getElementById('gpExitBtn')?.addEventListener('click', () => {
+          cleanupGrammarQuizHooks();
+          document.getElementById('grammarModal').classList.add('hidden');
+        });
+        if (isCloze) {
+          document.getElementById('gpClozeSubmitBtn')?.addEventListener('click', answerCloze);
+          setTimeout(() => document.getElementById('gpClozeInput')?.focus(), 40);
+        } else {
+          body.querySelectorAll('[data-gp-opt]').forEach((b) => b.addEventListener('click', () => answerOpt(Number(b.dataset.gpOpt))));
+        }
+
+        activeQuizKeyHandler = (ev) => {
+          if (document.getElementById('grammarModal').classList.contains('hidden')) return;
+          const k = ev.key.toLowerCase();
+          if (!answered) {
+            if (isCloze && k === 'enter') { ev.preventDefault(); ev.stopPropagation(); answerCloze(); return; }
+            const map = { '1': 0, a: 0, '2': 1, b: 1, '3': 2, c: 2, '4': 3, d: 3 };
+            if (!isCloze && k in map && map[k] < qObj.opts.length) { ev.preventDefault(); answerOpt(map[k]); }
+          } else if (k === 'enter') {
+            ev.preventDefault(); ev.stopPropagation();
+            if (window.__bfQuizEnterUnlockAt && Date.now() < window.__bfQuizEnterUnlockAt) return;
+            document.getElementById('qzNextBtn')?.click();
+          }
+        };
+        document.addEventListener('keydown', activeQuizKeyHandler);
+      }
+
+      renderPlacementQ();
     });
 
     // ==================== VOCABULARY BY TOPIC ENGINE ====================
@@ -10349,8 +10569,8 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           bankSize: 36,
           passPct: 80,
           minCorrect: 8,
-          mix: { mcq: 5, vi2en: 3, cloze: 2 },
-          desc: 'Rút ngẫu nhiên 10 câu từ ngân hàng 36 câu của bài (5 Trắc nghiệm 4 đáp án · 3 Dịch Việt→Anh · 2 Đục lỗ điền từ). Ẩn hoàn toàn gợi ý trước khi trả lời — chỉ hiện giải thích sau khi nhập đáp án. Giới hạn 20s/câu · Đúng tối thiểu 8/10 câu (80%) để hoàn thành (+1★).'
+          mix: { en2vi: 5, mcq: 5, cloze: 0 },
+          desc: '10 câu không trùng lặp từ (5 Nhận diện nghĩa Anh→Việt · 5 Chọn từ hoàn thành câu). Dừng review đáp án sau mỗi câu; sai 1 câu sẽ quay lại Học thẻ để ôn chắc từ vựng (+1★).'
         },
         'Vừa': {
           stars: 2,
@@ -10358,8 +10578,8 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           bankSize: 36,
           passPct: 80,
           minCorrect: 8,
-          mix: { mcq: 3, vi2en: 3, cloze: 4 },
-          desc: 'Rút ngẫu nhiên 10 câu từ ngân hàng 36 câu của bài (3 Trắc nghiệm 4 đáp án · 3 Dịch Việt→Anh · 4 Đục lỗ điền từ). Ẩn hoàn toàn gợi ý trước khi trả lời — chỉ hiện giải thích sau khi nhập đáp án. Giới hạn 20s/câu · Đúng tối thiểu 8/10 câu (80%) để hoàn thành (+2★).'
+          mix: { en2vi: 2, mcq: 4, cloze: 4 },
+          desc: '10 câu không trùng lặp từ (2 Nhận diện nghĩa Anh→Việt · 4 Chọn từ hoàn thành câu · 4 Đục lỗ tự gõ từ). Dừng review đáp án sau mỗi câu; sai 1 câu sẽ quay lại Học thẻ để ôn lại (+2★).'
         },
         'Khó': {
           stars: 3,
@@ -10367,8 +10587,8 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           bankSize: 36,
           passPct: 80,
           minCorrect: 8,
-          mix: { mcq: 2, vi2en: 2, cloze: 6 },
-          desc: 'Rút ngẫu nhiên 10 câu từ ngân hàng 36 câu của bài (2 Trắc nghiệm 4 đáp án · 2 Dịch Việt→Anh · 6 Đục lỗ điền từ). Ẩn hoàn toàn gợi ý trước khi trả lời — chỉ hiện giải thích sau khi nhập đáp án. Giới hạn 20s/câu · Đúng tối thiểu 8/10 câu (80%) để hoàn thành (+3★).'
+          mix: { en2vi: 0, mcq: 3, cloze: 7 },
+          desc: '10 câu không trùng lặp từ (3 Chọn từ hoàn thành câu · 7 Đục lỗ tự gõ từ vào ngữ cảnh). Dừng review đáp án sau mỗi câu; sai 1 câu sẽ quay lại Học thẻ để ôn lại (+3★).'
         }
       };
 
@@ -10777,104 +10997,62 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
       // v111: Prioritizes real Writing/Speaking/Listening sentences from BandForgeExamCorpus;
       // strictly bans Vietnamese `usage` notes from appearing as English options or cloze stems.
       function buildVocabQuestionBank(tier) {
+        const en2viBank = [];
         const mcqBank = [];
-        const vi2enBank = [];
         const clozeBank = [];
         const corpusApi = window.BandForgeExamCorpus;
+        const basePool = shuffleArr(lessonWords);
 
-        // 1. 12 Contextual MCQ (4 options): v120 prioritizes verified sense-accurate ex/ex2 FIRST,
-        // using hardened BandForgeExamCorpus only as fallback when ex/ex2 is unavailable.
-        getWordsCycled(12).forEach((wObj, i) => {
+        const makeEn2Vi = (wObj) => {
           const distObjs = pickDistractors(wObj, 3);
-          const distWords = distObjs.map((d) => d.w);
-          const opts = shuffleArr([wObj.w, ...distWords]);
+          const seenVi = new Set([String(wObj.vi || '').trim().toLowerCase()]);
+          const opts = [wObj.vi];
+          const extraCands = [...distObjs, ...shuffleArr(distractorPool)];
+          for (const d of extraCands) {
+            if (opts.length >= 4) break;
+            const v = String(d.vi || '').trim();
+            if (!v || seenVi.has(v.toLowerCase())) continue;
+            seenVi.add(v.toLowerCase());
+            opts.push(v);
+          }
+          return {
+            type: 'en2vi',
+            wObj,
+            opts: shuffleArr(opts),
+            ans: wObj.vi
+          };
+        };
+
+        const makeMcq = (wObj, i) => {
+          const distObjs = pickDistractors(wObj, 3);
+          const opts = shuffleArr([wObj.w, ...distObjs.map((d) => d.w)]);
           const ex1Raw = wObj.exRaw || wObj.ex || '';
           const ex2Raw = wObj.ex2Raw || wObj.ex2 || '';
           const ex1Marked = /\{\{[^}]+\}\}/.test(ex1Raw);
           const ex2Marked = /\{\{[^}]+\}\}/.test(ex2Raw);
-          const useEx2 = ((i % 3 === 1) && ex2Raw && (ex2Marked || !ex1Marked)) || (!ex1Marked && ex2Marked);
+          const useEx2 = ((i % 2 === 1) && ex2Raw && (ex2Marked || !ex1Marked)) || (!ex1Marked && ex2Marked);
           const primarySent = useEx2 ? ex2Raw : ex1Raw;
           const primaryVi = useEx2 ? (wObj.ex2Vi || wObj.vi) : (wObj.exVi || wObj.vi);
           const corpusHit = !primarySent && corpusApi ? corpusApi.findSentence(wObj.w, i) : null;
           const activeSent = primarySent || (corpusHit ? corpusHit.s : '');
-          const useMeaningMode = (i % 3 === 2) || !activeSent;
-          const stem = useMeaningMode
-            ? `Chọn từ tiếng Anh phù hợp nhất với nghĩa: "${wObj.vi}"`
-            : blankWordInSentence(activeSent, wObj.w);
-          const subContext = useMeaningMode
-            ? (wObj.pos ? `Từ loại: (${wObj.pos})` : '')
-            : primarySent
-              ? `Ngữ cảnh: ${primaryVi}`
-              : `Nguồn hệ thống (${corpusHit.label}) · Nghĩa: ${wObj.vi}`;
-          mcqBank.push({
+          const stem = activeSent
+            ? blankWordInSentence(activeSent, wObj.w)
+            : `Chọn từ tiếng Anh phù hợp nhất với nghĩa: "${wObj.vi}"`;
+          const subContext = primarySent
+            ? `Ngữ cảnh: ${primaryVi}`
+            : (corpusHit ? `Nguồn hệ thống (${corpusHit.label}) · Nghĩa: ${wObj.vi}` : '');
+          return {
             type: 'mcq',
             wObj,
+            meaningPrompt: wObj.vi,
             stem,
             subContext,
             opts,
             ans: wObj.w
-          });
-        });
+          };
+        };
 
-        // 2. 12 VI -> EN Translation (4 options): ONLY real English sentences (when exVi exists) or pure English words — NEVER Vietnamese `usage` notes
-        getWordsCycled(12).forEach((wObj, i) => {
-          const distObjs = pickDistractors(wObj, 3);
-          let viPrompt, correctEn, distEnList;
-          if (wObj.ex && wObj.exVi) {
-            const useEx2 = (i % 3 === 1) && wObj.ex2 && wObj.ex2Vi;
-            const candVi = useEx2 ? wObj.ex2Vi : wObj.exVi;
-            const candEn = stripClozeMarkers(useEx2 ? wObj.ex2 : wObj.ex);
-            // v132: Verified Peer-Sentence Distractors (100% natural, grammatical English — zero spliced grammar errors or parenthetical leaks)
-            const peerSents = [];
-            const seenSent = new Set([candEn.toLowerCase()]);
-            const peerCandidates = [...distObjs, ...shuffleArr(distractorPool.filter((x) => x.w.toLowerCase() !== wObj.w.toLowerCase()))];
-            for (const p of peerCandidates) {
-              if (peerSents.length >= 3) break;
-              const pEx = stripClozeMarkers((i % 2 === 1 && p.ex2) ? p.ex2 : (p.ex || '')).trim();
-              if (!pEx || seenSent.has(pEx.toLowerCase())) continue;
-              if (corpusApi && !corpusApi.isPureEnglish(pEx)) continue;
-              seenSent.add(pEx.toLowerCase());
-              peerSents.push(pEx);
-            }
-            if (peerSents.length === 3) {
-              viPrompt = candVi;
-              correctEn = candEn;
-              distEnList = peerSents;
-            } else {
-              viPrompt = `${wObj.vi}${wObj.pos ? ` (${wObj.pos})` : ''}`;
-              correctEn = wObj.w;
-              distEnList = distObjs.map((d) => d.w);
-            }
-          } else {
-            viPrompt = `${wObj.vi}${wObj.pos ? ` (${wObj.pos})` : ''}`;
-            correctEn = wObj.w;
-            distEnList = distObjs.map((d) => d.w);
-          }
-          // Guarantee 4 unique pure-English option strings
-          const uniqueOpts = [correctEn];
-          for (const de of distEnList) {
-            if (uniqueOpts.length < 4 && de && (!corpusApi || corpusApi.isPureEnglish(de)) && !uniqueOpts.includes(de)) {
-              uniqueOpts.push(de);
-            }
-          }
-          let padIdx = 0;
-          while (uniqueOpts.length < 4 && padIdx < distObjs.length) {
-            const fallback = distObjs[padIdx].w;
-            if (fallback && !uniqueOpts.includes(fallback)) uniqueOpts.push(fallback);
-            padIdx++;
-          }
-          vi2enBank.push({
-            type: 'vi2en',
-            wObj,
-            viPrompt: stripTargetLeakFromVi(viPrompt, wObj.w),
-            opts: shuffleArr(uniqueOpts),
-            ans: correctEn
-          });
-        });
-
-        // 3. 12 Contextual Cloze (Fill in the blank): v120 prioritizes verified sense-accurate ex/ex2 FIRST,
-        // using hardened BandForgeExamCorpus only as fallback when ex/ex2 is unavailable.
-        getWordsCycled(12).forEach((wObj, i) => {
+        const makeCloze = (wObj, i) => {
           const ex1Raw = wObj.exRaw || wObj.ex || '';
           const ex2Raw = wObj.ex2Raw || wObj.ex2 || '';
           const ex1Marked = /\{\{[^}]+\}\}/.test(ex1Raw);
@@ -10886,29 +11064,52 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           const viCue = primarySent
             ? (useEx2 ? (wObj.ex2Vi || wObj.vi) : (wObj.exVi || wObj.vi))
             : (corpusHit ? `${wObj.vi} (${corpusHit.label})` : wObj.vi);
-          const blanked = blankWordInSentence(baseSent, wObj.w);
-          const clozeSpan = extractClozeSpan(baseSent);
-          clozeBank.push({
+          return {
             type: 'cloze',
             wObj,
-            blanked,
-            clozeSpan,
+            blanked: blankWordInSentence(baseSent, wObj.w),
+            clozeSpan: extractClozeSpan(baseSent),
             viCue,
             ans: wObj.w
-          });
+          };
+        };
+
+        basePool.forEach((wObj, i) => {
+          en2viBank.push(makeEn2Vi(wObj));
+          mcqBank.push(makeMcq(wObj, i));
+          clozeBank.push(makeCloze(wObj, i));
         });
 
-        return { mcqBank, vi2enBank, clozeBank, totalBank: mcqBank.length + vi2enBank.length + clozeBank.length };
+        return { en2viBank, mcqBank, clozeBank, totalBank: en2viBank.length + mcqBank.length + clozeBank.length };
       }
 
       function buildVocabQuizItems(tier) {
         const meta = tierMeta[tier] || tierMeta['Dễ'];
         const bank = buildVocabQuestionBank(tier);
-        const pickedMcq = shuffleArr(bank.mcqBank).slice(0, meta.mix.mcq);
-        const pickedVi2En = shuffleArr(bank.vi2enBank).slice(0, meta.mix.vi2en);
-        const pickedCloze = shuffleArr(bank.clozeBank).slice(0, meta.mix.cloze);
-        // Order progressively within the 10-question set (MCQ -> VI->EN -> Cloze, shuffled inside each or mixed)
-        return shuffleArr([...pickedMcq, ...pickedVi2En, ...pickedCloze]);
+        // Strictly deduplicate words across ALL formats in 1 test (zero repeated words even across en2vi/mcq/cloze)
+        const usedWords = new Set();
+        const takeUniq = (arr, n) => {
+          const out = [];
+          for (const q of shuffleArr(arr)) {
+            if (out.length >= n) break;
+            const wk = String(q.wObj?.w || '').trim().toLowerCase();
+            if (!wk || usedWords.has(wk)) continue;
+            usedWords.add(wk);
+            out.push(q);
+          }
+          // Fallback only if a lesson somehow has fewer than 10 total words
+          if (out.length < n) {
+            for (const q of shuffleArr(arr)) {
+              if (out.length >= n) break;
+              if (!out.includes(q)) out.push(q);
+            }
+          }
+          return out;
+        };
+        const pickedCloze = takeUniq(bank.clozeBank, meta.mix.cloze || 0);
+        const pickedMcq = takeUniq(bank.mcqBank, meta.mix.mcq || 0);
+        const pickedEn2Vi = takeUniq(bank.en2viBank, meta.mix.en2vi || 0);
+        return shuffleArr([...pickedEn2Vi, ...pickedMcq, ...pickedCloze]);
       }
 
       function normalizeVocabTyped(s) {
@@ -10935,7 +11136,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
         cleanupVocabModalHooks();
         defHeader?.classList.remove('hidden');
         document.getElementById('vmMetaLabel').textContent = `${topic.title} · ${lesson.title} (${lessonWords.length} từ)`;
-        document.getElementById('vmTitle').textContent = vqT('Contextual Vocabulary Exercise (MCQ · VI→EN · Cloze)', 'Bài tập ngữ cảnh · Trắc nghiệm, Dịch Việt→Anh & Đục lỗ');
+        document.getElementById('vmTitle').textContent = vqT('Vocabulary Practice (Meaning · Context MCQ · Cloze)', 'Bài tập từ vựng · Nghĩa từ, Trắc nghiệm ngữ cảnh & Đục lỗ');
 
         const prog = getVocabLessonProg(lesson.id);
         const lastScore = prog.quizLastScore || 0;
@@ -11046,25 +11247,43 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
           const safeHint = maskTargetInVocabHint(wObj.coll || wObj.usage || '', wObj.w);
           const pctBar = Math.round((idx / items.length) * 100);
 
-          const typeBadge = item.type === 'mcq'
-            ? `<span class="px-2.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-[11px] font-bold text-indigo-200">📝 Trắc nghiệm 4 đáp án (Ngữ cảnh)</span>`
-            : item.type === 'vi2en'
-              ? `<span class="px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/40 text-[11px] font-bold text-sky-200">🇻🇳→🇬🇧 Dịch Việt → Anh (4 đáp án)</span>`
-              : `<span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-[11px] font-bold text-amber-200">✍️ Đục lỗ điền từ tương ứng</span>`;
+          const typeBadge = item.type === 'en2vi'
+            ? `<span class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[11px] font-bold text-emerald-200">🔤 Nghĩa của từ (Anh → Việt)</span>`
+            : item.type === 'mcq'
+              ? `<span class="px-2.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-[11px] font-bold text-indigo-200">📝 Chọn từ hoàn thành câu (4 đáp án)</span>`
+              : `<span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-[11px] font-bold text-amber-200">✍️ Đục lỗ điền từ vào câu</span>`;
 
-          const hardBadge = `<span class="px-2.5 py-1 rounded-full bg-teal-500/15 border border-teal-400/40 text-[11px] font-bold text-teal-200">⏱ 20s/câu · Đúng ≥ 8/10 nhận sao · Tổng hợp lỗi sai cuối bài</span>`;
+          const hardBadge = `<span class="px-2.5 py-1 rounded-full bg-teal-500/15 border border-teal-400/40 text-[11px] font-bold text-teal-200">⏱ 20s/câu · Sai 1 câu → ôn lại thẻ · Dừng xem đáp án</span>`;
 
-          // Zero-leak policy (v75): Hide ALL pre-answer hints; show explanation ONLY after answering.
-          const hintBtnHtml = `<span class="px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-700 text-[11px] text-slate-400">🔒 Ẩn gợi ý · Hiện giải thích sau khi trả lời</span>`;
+          const hintBtnHtml = `<span class="px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-700 text-[11px] text-slate-400">🔒 Hiện giải thích sau khi trả lời</span>`;
           const hintBoxHtml = '';
 
           const letters = ['A', 'B', 'C', 'D'];
           let mainBodyHtml = '';
-          if (item.type === 'mcq') {
+          if (item.type === 'en2vi') {
             mainBodyHtml = `
-              <div class="rounded-2xl bg-[#0e172b] border border-slate-800 border-l-4 border-l-indigo-400 p-5 space-y-2">
-                <div class="text-xs font-bold uppercase tracking-wider text-indigo-300">Chọn từ phù hợp nhất với ngữ cảnh:</div>
-                <div class="text-lg sm:text-xl font-extrabold text-white leading-relaxed">${escapeHtml(item.stem)}</div>
+              <div class="rounded-2xl bg-[#0e172b] border border-slate-800 border-l-4 border-l-emerald-400 p-5 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-bold uppercase tracking-wider text-emerald-300">Chọn nghĩa tiếng Việt đúng của từ:</span>
+                  ${wObj.pos ? `<span class="px-2 py-0.5 rounded-md bg-slate-800 text-[11px] font-bold text-slate-300">${escapeHtml(wObj.pos)}</span>` : ''}
+                </div>
+                <div class="text-xl sm:text-2xl font-extrabold text-white leading-relaxed">“${escapeHtml(wObj.w)}” có nghĩa là gì?</div>
+              </div>
+              ${hintBoxHtml}
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${item.opts.map((opt, oi) => `
+                  <button type="button" data-vq-mcq="${oi}" class="rounded-2xl bg-[#0e172b] hover:bg-[#152340] border border-slate-700 hover:border-emerald-400 p-4 flex items-center gap-3.5 text-left transition">
+                    <span class="w-8 h-8 rounded-xl bg-slate-800 text-emerald-300 font-extrabold text-sm flex items-center justify-center shrink-0">${letters[oi]}</span>
+                    <span class="text-sm sm:text-base font-bold text-white leading-snug">${escapeHtml(opt)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            `;
+          } else if (item.type === 'mcq') {
+            mainBodyHtml = `
+              <div class="rounded-2xl bg-[#0e172b] border border-slate-800 border-l-4 border-l-indigo-400 p-5 space-y-2.5">
+                <div class="text-sm sm:text-base font-bold text-indigo-200">Chọn mục từ mang ý <span class="text-white">“${escapeHtml(item.meaningPrompt || wObj.vi)}”</span> để hoàn thành câu:</div>
+                <div class="text-lg sm:text-xl font-extrabold text-white leading-relaxed">“${escapeHtml(item.stem)}”</div>
                 ${item.subContext ? `<div id="vqPostAnswerCue" class="hidden text-xs text-slate-300 pt-1.5 border-t border-slate-800/80">${escapeHtml(item.subContext)}</div>` : ''}
               </div>
               ${hintBoxHtml}
@@ -11073,22 +11292,6 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
                   <button type="button" data-vq-mcq="${oi}" class="rounded-2xl bg-[#0e172b] hover:bg-[#152340] border border-slate-700 hover:border-indigo-400 p-4 flex items-center gap-3.5 text-left transition">
                     <span class="w-8 h-8 rounded-xl bg-slate-800 text-indigo-300 font-extrabold text-sm flex items-center justify-center shrink-0">${letters[oi]}</span>
                     <span class="text-base font-bold text-white">${escapeHtml(opt)}</span>
-                  </button>
-                `).join('')}
-              </div>
-            `;
-          } else if (item.type === 'vi2en') {
-            mainBodyHtml = `
-              <div class="rounded-2xl bg-[#0e172b] border border-slate-800 border-l-4 border-l-sky-400 p-5 space-y-2">
-                <div class="text-xs font-bold uppercase tracking-wider text-sky-300">Chọn bản dịch tiếng Anh sát ngữ cảnh nhất:</div>
-                <div class="text-lg sm:text-xl font-extrabold text-white leading-relaxed">"${escapeHtml(item.viPrompt)}"</div>
-              </div>
-              ${hintBoxHtml}
-              <div class="grid grid-cols-1 gap-3">
-                ${item.opts.map((opt, oi) => `
-                  <button type="button" data-vq-mcq="${oi}" class="rounded-2xl bg-[#0e172b] hover:bg-[#152340] border border-slate-700 hover:border-sky-400 p-4 flex items-center gap-3.5 text-left transition">
-                    <span class="w-8 h-8 rounded-xl bg-slate-800 text-sky-300 font-extrabold text-sm flex items-center justify-center shrink-0">${letters[oi]}</span>
-                    <span class="text-sm sm:text-base font-semibold text-white leading-snug">${escapeHtml(opt)}</span>
                   </button>
                 `).join('')}
               </div>
@@ -11185,10 +11388,11 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
             const ipaHtml = targetWordObj.ipa ? ` <span class="font-mono text-emerald-300">${escapeHtml(targetWordObj.ipa)}</span>` : '';
             const usageTxt = targetWordObj.coll || targetWordObj.usage || '';
 
+            window.__bfQuizEnterUnlockAt = Date.now() + 300;
             fb.innerHTML = `
               ${hardFailed ? `
-                <div class="rounded-2xl bg-rose-950/50 border border-rose-500/45 px-4 py-3 text-xs text-rose-100 leading-relaxed">
-                  <strong class="text-rose-300">${timedOut ? '⏱ Hết giờ 20s' : '⚠️ Chưa chính xác'}</strong> · Từ này đã được thêm vào SRS và lưu vào bảng tổng hợp lỗi sai cuối bài.
+                <div class="rounded-2xl bg-rose-950/55 border border-rose-500/45 px-4 py-3 text-xs text-rose-100 leading-relaxed">
+                  <strong class="text-rose-300">${timedOut ? '⏱ Hết giờ 20s' : '⚠️ Chưa chính xác'}</strong> · Từ này đã được thêm vào SRS. Hãy xem kỹ đáp án bên dưới rồi quay lại màn hình <strong>Học thẻ</strong> để ôn lại các thẻ trong bài nhé!
                 </div>
               ` : ''}
               <div class="rounded-2xl p-4 border ${isCorrect ? 'bg-emerald-950/35 border-emerald-500/45' : 'bg-rose-950/35 border-rose-500/45'} space-y-2">
@@ -11205,19 +11409,19 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
                 ${targetWordObj.ex ? `<div class="text-xs text-slate-300"><strong>Ví dụ:</strong> ${escapeHtml(targetWordObj.ex)}${targetWordObj.exVi ? ` — <span class="text-slate-400">${escapeHtml(targetWordObj.exVi)}</span>` : ''}</div>` : ''}
               </div>
               <div class="flex flex-wrap items-center justify-end gap-2.5">
-                ${hardFailed ? `<button type="button" id="vqQuickFlashcardsBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold">📖 Ôn thẻ Flashcards</button>` : ''}
-                <button type="button" id="vqStepNextBtn" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white text-sm font-bold shadow-lg">
-                  ${idx < items.length - 1 ? 'Câu tiếp theo (Enter) →' : 'Xem bảng tổng hợp kết quả →'}
+                <button type="button" id="vqStepNextBtn" class="px-6 py-2.5 rounded-xl ${hardFailed ? 'bg-gradient-to-r from-amber-500 to-rose-600' : 'bg-gradient-to-r from-emerald-600 to-teal-600'} hover:brightness-110 text-white text-sm font-bold shadow-lg">
+                  ${hardFailed ? '📖 Quay lại Học thẻ để ôn bài (Enter)' : (idx < items.length - 1 ? 'Câu tiếp theo (Enter) →' : 'Xem bảng tổng hợp kết quả →')}
                 </button>
               </div>
             `;
 
             document.getElementById('vqFbRepeatBtn')?.addEventListener('click', () => speakText(targetWordObj.w));
-            document.getElementById('vqQuickFlashcardsBtn')?.addEventListener('click', () => {
-              clearVqKey();
-              openVocabFlashcards(topic, lesson.title, lesson.words, lesson.id);
-            });
             document.getElementById('vqStepNextBtn')?.addEventListener('click', () => {
+              if (hardFailed) {
+                clearVqKey();
+                openVocabFlashcards(topic, lesson.title, lesson.words, lesson.id);
+                return;
+              }
               if (idx < items.length - 1) {
                 idx++;
                 renderStep();
@@ -11263,8 +11467,8 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
             }
           }, 1000);
 
-          // Bind interactions per type (mcq, vi2en, cloze)
-          if (item.type === 'mcq' || item.type === 'vi2en') {
+          // Bind interactions per type (en2vi, mcq, cloze)
+          if (item.type === 'en2vi' || item.type === 'mcq') {
             const pickOpt = (oi) => {
               if (answered) return;
               const chosen = item.opts[oi];
@@ -11277,7 +11481,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
                 else b.className = 'rounded-2xl bg-[#0b1120] border border-slate-800 p-4 flex items-center gap-3.5 text-left opacity-50';
               });
               const detail = ok
-                ? (item.type === 'vi2en' ? 'Bản dịch tiếng Anh hoàn toàn khớp với ngữ cảnh!' : 'Bạn đã chọn đúng từ vựng phù hợp ngữ cảnh!')
+                ? (item.type === 'en2vi' ? 'Chính xác! Bạn đã nhận diện đúng nghĩa của từ.' : 'Bạn đã chọn đúng từ vựng hoàn thành câu!')
                 : `Đáp án chuẩn là "${escapeHtml(item.ans)}".`;
               finishStep(ok, detail, wObj, false, chosen);
             };
@@ -11290,6 +11494,7 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
                 if (k in map && map[k] < item.opts.length) { ev.preventDefault(); pickOpt(map[k]); }
               } else if (k === 'enter') {
                 ev.preventDefault(); ev.stopPropagation();
+                if (window.__bfQuizEnterUnlockAt && Date.now() < window.__bfQuizEnterUnlockAt) return;
                 document.getElementById('vqStepNextBtn')?.click();
               }
             };
@@ -11319,7 +11524,10 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
               if (ev.key === 'Enter') {
                 ev.preventDefault(); ev.stopPropagation();
                 if (!answered) submitTyped();
-                else document.getElementById('vqStepNextBtn')?.click();
+                else {
+                  if (window.__bfQuizEnterUnlockAt && Date.now() < window.__bfQuizEnterUnlockAt) return;
+                  document.getElementById('vqStepNextBtn')?.click();
+                }
               }
             };
           }
@@ -11652,16 +11860,307 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
       openVocabFlashcards(topic, `Toàn bộ ${allWords.length} thẻ`, allWords, null);
     });
 
-    document.getElementById('startVocabPlacementBtn').addEventListener('click', () => {
-      const topic = getActiveVocabTopic();
-      topic.lessons.forEach((l) => {
-        state.vocabProgress[l.id] = { cardsDone: true, quizDone: true, dictationDone: false, pronDone: false, stars: 8 };
+    // One-time silent cleanup for old v139 broken Fast Unlock auto-completed vocab lessons (stars === 8, no quiz score)
+    (function cleanupLegacyVocabFastUnlock() {
+      if (!state || state.v140VocabAutoUnlockResetDone || !state.vocabProgress) return;
+      let cleaned = 0;
+      Object.keys(state.vocabProgress).forEach((lid) => {
+        const p = state.vocabProgress[lid];
+        if (p && p.cardsDone === true && p.quizDone === true && !p.dictationDone && !p.pronDone && p.stars === 8 && !p.quizLastCorrect && !p.quizLastTier) {
+          delete state.vocabProgress[lid];
+          cleaned++;
+        }
       });
-      state.xp += 200;
+      state.v140VocabAutoUnlockResetDone = true;
+      if (cleaned > 0) saveState();
+    })();
+
+    document.getElementById('resetVocabTopicProgressBtn')?.addEventListener('click', () => {
+      const topic = getActiveVocabTopic();
+      if (!topic) return;
+      if (!confirm(`Đặt lại toàn bộ tiến độ (thẻ, bài tập, sao) của chủ đề "${topic.title}" về trạng thái chưa học?`)) return;
+      (topic.lessons || []).forEach((l) => {
+        if (state.vocabProgress && state.vocabProgress[l.id]) delete state.vocabProgress[l.id];
+        if (state.unlockedVocabLessons && state.unlockedVocabLessons[l.id]) delete state.unlockedVocabLessons[l.id];
+      });
       saveState();
       renderVocabTopicsView();
       renderHomeStats();
-      showToast(`Đã mở khóa nhanh toàn bộ 10 bài học của "${topic.title}"!`);
+      showToast(`Đã reset toàn bộ tiến độ chủ đề "${topic.title}"!`);
+    });
+
+    // Vocabulary Placement Test v140 (30 random unique-word questions, 3 formats, pass > 80% = >= 25/30)
+    document.getElementById('startVocabPlacementBtn').addEventListener('click', () => {
+      cleanupVocabModalHooks();
+      const topic = getActiveVocabTopic();
+      if (!topic) return;
+      const shuf = (a) => { const c = a.slice(); for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; } return c; };
+      const allWords = [];
+      const seenW = new Set();
+      (topic.lessons || []).forEach((l) => {
+        (l.words || []).forEach((w) => {
+          const k = String(w.w || '').trim().toLowerCase();
+          if (k && !seenW.has(k)) { seenW.add(k); allWords.push(w); }
+        });
+      });
+      const targetN = Math.min(30, allWords.length);
+      const pickedWords = shuf(allWords).slice(0, targetN);
+      const nEn2Vi = Math.round(targetN * 0.27);
+      const nMcq = Math.round(targetN * 0.37);
+      const blankW = (sent, word) => {
+        const s = String(sent || '').replace(/\{\{([^}]+)\}\}/g, '_____');
+        if (s.includes('_____')) return s;
+        const esc = String(word || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (!esc) return s;
+        return s.replace(new RegExp('\\b' + esc + '\\b', 'i'), '_____');
+      };
+      const items = shuf(pickedWords.map((wObj, i) => {
+        const type = i < nEn2Vi ? 'en2vi' : (i < nEn2Vi + nMcq ? 'mcq' : 'cloze');
+        const dists = shuf(allWords.filter((x) => x.w.toLowerCase() !== wObj.w.toLowerCase())).slice(0, 6);
+        if (type === 'en2vi') {
+          const seenVi = new Set([String(wObj.vi || '').trim().toLowerCase()]);
+          const opts = [wObj.vi];
+          for (const d of dists) {
+            if (opts.length >= 4) break;
+            const v = String(d.vi || '').trim();
+            if (v && !seenVi.has(v.toLowerCase())) { seenVi.add(v.toLowerCase()); opts.push(v); }
+          }
+          return { type, wObj, opts: shuf(opts), ans: wObj.vi };
+        }
+        const exSent = wObj.exRaw || wObj.ex || wObj.ex2Raw || wObj.ex2 || '';
+        const blanked = exSent ? blankW(exSent, wObj.w) : `Chọn từ phù hợp với nghĩa: "${wObj.vi}"`;
+        if (type === 'mcq') {
+          const opts = shuf([wObj.w, ...dists.slice(0, 3).map((d) => d.w)]);
+          return { type, wObj, stem: blanked, opts, ans: wObj.w };
+        }
+        const spanMatch = String(exSent).match(/\{\{([^}]+)\}\}/);
+        return { type: 'cloze', wObj, blanked, clozeSpan: spanMatch ? spanMatch[1] : '', ans: wObj.w };
+      }));
+
+      const totalQ = items.length;
+      const minPass = Math.floor(totalQ * 0.8) + 1; // Strictly > 80% (25/30)
+      const modal = document.getElementById('vocabModal');
+      const defHeader = document.getElementById('vocabModalDefaultHeader');
+      defHeader?.classList.add('hidden');
+      modal.classList.remove('hidden');
+      const body = document.getElementById('vocabModalBody');
+      let idx = 0, correctCount = 0;
+      const history = [];
+      let vpKeyHandler = null;
+      const clearVpKey = () => { if (vpKeyHandler) { document.removeEventListener('keydown', vpKeyHandler); vpKeyHandler = null; } };
+      const normV = (s) => String(s || '').trim().toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ');
+
+      function renderVpFinal() {
+        clearVpKey();
+        const pct = Math.round((correctCount / Math.max(1, totalQ)) * 100);
+        const passed = correctCount >= minPass;
+        if (passed) {
+          (topic.lessons || []).forEach((l) => {
+            const p = getVocabLessonProg(l.id);
+            state.vocabProgress[l.id] = {
+              ...p,
+              cardsDone: true,
+              quizDone: true,
+              stars: Math.max(p.stars || 0, 5),
+              quizLastScore: pct,
+              quizLastTier: 'Vượt cấp',
+              quizLastCorrect: `${correctCount}/${totalQ}`,
+              quizBestScore: Math.max(p.quizBestScore || 0, pct)
+            };
+          });
+          state.xp += 200;
+          saveState();
+          renderVocabTopicsView();
+          renderHomeStats();
+        }
+        const wrongList = history.filter((h) => !h.isCorrect);
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div class="rounded-2xl p-6 border ${passed ? 'bg-emerald-950/40 border-emerald-500/45' : 'bg-rose-950/35 border-rose-500/45'} text-center space-y-2">
+              <div class="text-3xl font-extrabold ${passed ? 'text-emerald-300' : 'text-rose-300'}">${correctCount}/${totalQ} (${pct}%)</div>
+              <div class="text-base font-bold text-white">${passed ? `🎉 Chúc mừng! Bạn đã vượt cấp chủ đề "${escapeHtml(topic.title)}" (+200 XP)!` : `Chưa đạt yêu cầu vượt cấp (cần trên 80%, tối thiểu ${minPass}/${totalQ} câu).`}</div>
+              <p class="text-xs text-slate-300">${passed ? 'Toàn bộ các bài học trong chủ đề này đã được mở khóa.' : 'Hãy ôn lại các từ sai bên dưới rồi thử lại hoặc học từng bài nhé.'}</p>
+            </div>
+            ${wrongList.length ? `
+              <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+                <div class="text-xs font-bold uppercase tracking-wider text-rose-300">Tổng hợp ${wrongList.length} câu làm sai:</div>
+                ${wrongList.map((w) => `
+                  <div class="rounded-xl bg-[#0b1120] border border-slate-800 p-3 text-xs space-y-1">
+                    <div class="text-white font-bold">Câu ${w.qNum}: ${escapeHtml(w.item.wObj.w)} — <span class="text-slate-300 font-normal">${escapeHtml(w.item.wObj.vi)}</span></div>
+                    <div class="text-rose-300">Bạn trả lời: ${escapeHtml(w.chosenVal || '(trống)')}</div>
+                    <div class="text-emerald-300 font-bold">Đáp án chuẩn: ${escapeHtml(w.item.ans)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+            <div class="flex flex-wrap justify-end gap-2.5">
+              <button type="button" id="vpRetryBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">↻ Thi lại 30 câu mới</button>
+              <button type="button" id="vpDoneBtn" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Đóng</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('vpRetryBtn')?.addEventListener('click', () => document.getElementById('startVocabPlacementBtn').click());
+        document.getElementById('vpDoneBtn')?.addEventListener('click', () => modal.classList.add('hidden'));
+      }
+
+      function renderVpStep() {
+        clearVpKey();
+        const item = items[idx];
+        const wObj = item.wObj;
+        let answered = false;
+        const letters = ['A', 'B', 'C', 'D'];
+        const pctBar = Math.round((idx / totalQ) * 100);
+        const typeBadge = item.type === 'en2vi'
+          ? '🔤 Nghĩa của từ (Anh → Việt)'
+          : item.type === 'mcq' ? '📝 Chọn từ hoàn thành câu' : '✍️ Đục lỗ điền từ vào câu';
+
+        let qHtml = '';
+        if (item.type === 'en2vi') {
+          qHtml = `
+            <div class="rounded-2xl bg-[#0e172b] border border-slate-800 border-l-4 border-l-emerald-400 p-5">
+              <div class="text-xs font-bold uppercase tracking-wider text-emerald-300 mb-1">Chọn nghĩa tiếng Việt đúng của từ:</div>
+              <div class="text-xl font-extrabold text-white">“${escapeHtml(wObj.w)}” có nghĩa là gì?</div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${item.opts.map((opt, oi) => `
+                <button type="button" data-vp-opt="${oi}" class="rounded-2xl bg-[#0e172b] hover:bg-[#152340] border border-slate-700 hover:border-emerald-400 p-4 flex items-center gap-3.5 text-left transition">
+                  <span class="w-8 h-8 rounded-xl bg-slate-800 text-emerald-300 font-extrabold text-sm flex items-center justify-center shrink-0">${letters[oi]}</span>
+                  <span class="text-sm sm:text-base font-bold text-white">${escapeHtml(opt)}</span>
+                </button>
+              `).join('')}
+            </div>
+          `;
+        } else if (item.type === 'mcq') {
+          qHtml = `
+            <div class="rounded-2xl bg-[#0e172b] border border-slate-800 border-l-4 border-l-indigo-400 p-5 space-y-2">
+              <div class="text-sm font-bold text-indigo-200">Chọn mục từ mang ý <span class="text-white">“${escapeHtml(wObj.vi)}”</span> để hoàn thành câu:</div>
+              <div class="text-lg font-extrabold text-white leading-relaxed">“${escapeHtml(item.stem)}”</div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${item.opts.map((opt, oi) => `
+                <button type="button" data-vp-opt="${oi}" class="rounded-2xl bg-[#0e172b] hover:bg-[#152340] border border-slate-700 hover:border-indigo-400 p-4 flex items-center gap-3.5 text-left transition">
+                  <span class="w-8 h-8 rounded-xl bg-slate-800 text-indigo-300 font-extrabold text-sm flex items-center justify-center shrink-0">${letters[oi]}</span>
+                  <span class="text-base font-bold text-white">${escapeHtml(opt)}</span>
+                </button>
+              `).join('')}
+            </div>
+          `;
+        } else {
+          qHtml = `
+            <div class="rounded-2xl bg-[#0e172b] border border-slate-800 border-l-4 border-l-amber-400 p-5 space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wider text-amber-300">Điền từ còn thiếu vào câu:</div>
+              <div class="text-lg font-extrabold text-white leading-relaxed">${escapeHtml(item.blanked)}</div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+              <input id="vpClozeInput" type="text" autocomplete="off" spellcheck="false" placeholder="Gõ từ tiếng Anh còn thiếu rồi nhấn Enter..." class="flex-1 px-4 py-3.5 rounded-2xl bg-[#0b1120] border-2 border-slate-700 focus:border-amber-400 text-base font-bold text-white outline-none" />
+              <button type="button" id="vpClozeSubmitBtn" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-emerald-600 text-slate-950 text-sm font-extrabold shrink-0">✓ Kiểm tra (Enter)</button>
+            </div>
+          `;
+        }
+
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <button type="button" id="vpExitBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200">✕ Thoát</button>
+              <div class="flex-1 max-w-md space-y-1">
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-300">
+                  <span>Vượt cấp ${escapeHtml(topic.title)} · Đạt > 80% (${minPass}/${totalQ})</span>
+                  <span>Câu ${idx + 1} / ${totalQ}</span>
+                </div>
+                <div class="h-2 rounded-full bg-slate-800 overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all" style="width:${pctBar}%"></div>
+                </div>
+              </div>
+              <div class="text-xs font-bold text-emerald-300 shrink-0">✓ ${correctCount}/${idx}</div>
+            </div>
+            <div><span class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-[11px] font-bold text-emerald-200">${typeBadge}</span></div>
+            ${qHtml}
+            <div id="vpReviewBox" class="hidden space-y-3"></div>
+          </div>
+        `;
+
+        function showVpReview(ok, chosenVal) {
+          if (ok) correctCount++;
+          history.push({ item, isCorrect: ok, chosenVal, qNum: idx + 1 });
+          speakText(wObj.w);
+          window.__bfQuizEnterUnlockAt = Date.now() + 300;
+          const rb = document.getElementById('vpReviewBox');
+          rb.classList.remove('hidden');
+          rb.innerHTML = `
+            <div class="rounded-2xl p-4 border ${ok ? 'bg-emerald-950/35 border-emerald-500/45' : 'bg-rose-950/35 border-rose-500/45'} space-y-1.5">
+              <div class="text-sm font-extrabold ${ok ? 'text-emerald-300' : 'text-rose-300'}">
+                ${ok ? '✓ Chính xác!' : `✕ Chưa đúng! Đáp án chuẩn: "${escapeHtml(item.ans)}"`}
+                <span class="text-white ml-1.5 underline">${escapeHtml(wObj.w)}</span>
+                <span class="text-slate-300 font-semibold ml-1">— ${escapeHtml(wObj.vi)}</span>
+              </div>
+              ${wObj.ex ? `<div class="text-xs text-slate-300"><strong>Ví dụ:</strong> ${escapeHtml(wObj.ex)}${wObj.exVi ? ` — <span class="text-slate-400">${escapeHtml(wObj.exVi)}</span>` : ''}</div>` : ''}
+            </div>
+            <div class="flex justify-end">
+              <button type="button" id="vpNextBtn" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white text-sm font-bold shadow-lg">
+                ${idx < totalQ - 1 ? 'Câu tiếp theo (Enter) →' : 'Xem kết quả vượt cấp →'}
+              </button>
+            </div>
+          `;
+          document.getElementById('vpNextBtn').addEventListener('click', () => {
+            if (idx < totalQ - 1) { idx++; renderVpStep(); }
+            else renderVpFinal();
+          });
+        }
+
+        const pickOpt = (oi) => {
+          if (answered) return;
+          answered = true;
+          const chosen = item.opts[oi];
+          const ok = chosen === item.ans;
+          body.querySelectorAll('[data-vp-opt]').forEach((b) => {
+            const bi = Number(b.dataset.vpOpt);
+            b.disabled = true;
+            if (item.opts[bi] === item.ans) b.className = 'rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 p-4 flex items-center gap-3.5 text-left';
+            else if (bi === oi && !ok) b.className = 'rounded-2xl bg-rose-500/20 border-2 border-rose-400 p-4 flex items-center gap-3.5 text-left';
+            else b.className = 'rounded-2xl bg-[#0b1120] border border-slate-800 p-4 flex items-center gap-3.5 text-left opacity-50';
+          });
+          showVpReview(ok, chosen);
+        };
+
+        const submitCloze = () => {
+          if (answered) return;
+          const inp = document.getElementById('vpClozeInput');
+          const raw = (inp?.value || '').trim();
+          if (!raw) { inp?.focus(); return; }
+          answered = true;
+          const nt = normV(raw);
+          const ok = nt === normV(wObj.w) || (item.clozeSpan && nt === normV(item.clozeSpan));
+          if (inp) { inp.disabled = true; inp.classList.add(ok ? 'border-emerald-400' : 'border-rose-400'); }
+          const sb = document.getElementById('vpClozeSubmitBtn');
+          if (sb) sb.disabled = true;
+          showVpReview(ok, raw);
+        };
+
+        document.getElementById('vpExitBtn')?.addEventListener('click', () => { clearVpKey(); modal.classList.add('hidden'); });
+        if (item.type === 'cloze') {
+          document.getElementById('vpClozeSubmitBtn')?.addEventListener('click', submitCloze);
+          setTimeout(() => document.getElementById('vpClozeInput')?.focus(), 40);
+        } else {
+          body.querySelectorAll('[data-vp-opt]').forEach((b) => b.addEventListener('click', () => pickOpt(Number(b.dataset.vpOpt))));
+        }
+
+        vpKeyHandler = (ev) => {
+          if (modal.classList.contains('hidden')) return;
+          const k = ev.key.toLowerCase();
+          if (!answered) {
+            if (item.type === 'cloze' && k === 'enter') { ev.preventDefault(); ev.stopPropagation(); submitCloze(); return; }
+            const map = { '1': 0, a: 0, '2': 1, b: 1, '3': 2, c: 2, '4': 3, d: 3 };
+            if (item.type !== 'cloze' && k in map && map[k] < item.opts.length) { ev.preventDefault(); pickOpt(map[k]); }
+          } else if (k === 'enter') {
+            ev.preventDefault(); ev.stopPropagation();
+            if (window.__bfQuizEnterUnlockAt && Date.now() < window.__bfQuizEnterUnlockAt) return;
+            document.getElementById('vpNextBtn')?.click();
+          }
+        };
+        document.addEventListener('keydown', vpKeyHandler);
+      }
+
+      renderVpStep();
     });
 
     // Event wiring for new sections

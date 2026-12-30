@@ -1669,7 +1669,7 @@ input[type="checkbox"]{appearance:checkbox !important;-webkit-appearance:checkbo
           <div class="rounded-2xl bg-gradient-to-r from-indigo-950/90 via-[#152244] to-emerald-950/70 border border-indigo-400/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h3 class="text-base font-bold text-white" id="grammarPlacementTitle">Kiểm tra kiến thức A1</h3>
-              <p class="text-xs text-slate-300 mt-1" id="grammarPlacementDesc">Kiểm tra nhanh các cấu trúc cốt lõi của chặng này. Đạt ≥ 80% để mở khóa ngay toàn bộ bài trong chặng và chặng tiếp theo.</p>
+              <p class="text-xs text-slate-300 mt-1" id="grammarPlacementDesc">Bài test vượt cấp gồm 30 câu ngẫu nhiên (đủ 4 dạng bài tập) trong chặng này. Đạt trên 80% (từ 25/30 câu) để mở khóa toàn bộ chặng.</p>
             </div>
             <button type="button" id="startGrammarPlacementBtn" class="px-5 py-2.5 rounded-full bg-[#0b1120] hover:bg-indigo-600 border border-indigo-400/50 text-white text-xs font-bold transition flex items-center gap-2 shrink-0 self-start sm:self-center">
               <span>Làm bài vượt cấp</span>
@@ -1810,13 +1810,18 @@ input[type="checkbox"]{appearance:checkbox !important;-webkit-appearance:checkbo
           <!-- Topic Placement Test Banner -->
           <div class="rounded-2xl bg-gradient-to-r from-emerald-950/80 via-[#13263d] to-indigo-950/80 border border-emerald-400/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 id="vocabPlacementTitle" class="text-base font-bold text-white">Thi vượt cấp &amp; Mở khóa nhanh 10 bài</h3>
-              <p id="vocabPlacementDesc" class="text-xs text-slate-300 mt-1">Mỗi bộ gồm 10 bài × 10 mục từ với độ khó tăng dần: <strong>Bài 01–03 (B1)</strong> → <strong>Bài 04–07 (B2)</strong> → <strong>Bài 08–10 (C1)</strong>.</p>
+              <h3 id="vocabPlacementTitle" class="text-base font-bold text-white">Thi vượt cấp chủ đề (30 câu ngẫu nhiên)</h3>
+              <p id="vocabPlacementDesc" class="text-xs text-slate-300 mt-1">Hoàn thành bài kiểm tra 30 câu ngẫu nhiên (Nghĩa từ · Trắc nghiệm ngữ cảnh · Đục lỗ) với điểm <strong>trên 80% (từ 25/30 câu)</strong> để mở khóa toàn bộ chủ đề.</p>
             </div>
-            <button type="button" id="startVocabPlacementBtn" class="px-5 py-2.5 rounded-full bg-[#0b1120] hover:bg-emerald-600 border border-emerald-400/50 text-white text-xs font-bold transition flex items-center gap-2 shrink-0 self-start sm:self-center">
-              <span>Mở khóa nhanh</span>
-              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-            </button>
+            <div class="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+              <button type="button" id="resetVocabTopicProgressBtn" class="px-3.5 py-2.5 rounded-full bg-slate-900/90 hover:bg-rose-600/80 border border-slate-600 hover:border-rose-400 text-slate-200 hover:text-white text-xs font-bold transition flex items-center gap-1.5" title="Đặt lại tiến độ của chủ đề này">
+                <span>↺ Reset chủ đề</span>
+              </button>
+              <button type="button" id="startVocabPlacementBtn" class="px-5 py-2.5 rounded-full bg-[#0b1120] hover:bg-emerald-600 border border-emerald-400/50 text-white text-xs font-bold transition flex items-center gap-2">
+                <span>Thi vượt cấp (30 câu)</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
           </div>
 
           <!-- CEFR Level & Register Filter Bar (v132) -->
